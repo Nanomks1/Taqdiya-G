@@ -1,5 +1,7 @@
 package az.pdr.taqdiya2.ui.components
 
+import android.content.Context
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -36,6 +38,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.KeyboardHide
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,7 +47,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -57,10 +62,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import android.content.Context
-import android.view.inputmethod.InputMethodManager
-import androidx.compose.material.icons.outlined.KeyboardHide
-import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -76,6 +77,11 @@ import androidx.compose.ui.unit.dp
 import az.pdr.taqdiya2.data.local.DictionaryItemEntity
 import az.pdr.taqdiya2.data.local.ShoppingItemEntity
 import az.pdr.taqdiya2.data.local.VendorEntity
+import az.pdr.taqdiya2.ui.theme.LocalIsDarkTheme
+import az.pdr.taqdiya2.ui.theme.ambientCardBorder
+import az.pdr.taqdiya2.ui.theme.heroPrimaryContainerColor
+import az.pdr.taqdiya2.ui.theme.heroPrimaryContentColor
+import az.pdr.taqdiya2.ui.theme.heroPrimaryDarkBorder
 import az.pdr.taqdiya2.ui.viewmodel.UndoAction
 import az.pdr.taqdiya2.util.CurrencyFormatter
 
@@ -111,6 +117,7 @@ fun QuickAddPadSheet(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val scrollState = rememberScrollState()
+    val isDark = LocalIsDarkTheme.current
 
     var isNameFieldFocused by remember { mutableStateOf(false) }
     var isNoteFieldFocused by remember { mutableStateOf(false) }
@@ -163,7 +170,6 @@ fun QuickAddPadSheet(
             .associateBy { CurrencyFormatter.normalizeArabicName(it.name) }
     }
 
-    // Only show 1-tap note bar when an item was explicitly touched in the grid (never fallback to random previous item)
     val activeTargetItem = remember(shoppingItems, lastTouchedItemId) {
         if (lastTouchedItemId == null) null
         else shoppingItems.firstOrNull { it.id == lastTouchedItemId && !it.isDeleted && !it.isPurchased }
@@ -217,6 +223,14 @@ fun QuickAddPadSheet(
         )
     }
 
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = MaterialTheme.colorScheme.primary,
+        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = if (isDark) 0.55f else 0.72f),
+        focusedContainerColor = MaterialTheme.colorScheme.surface,
+        unfocusedContainerColor = MaterialTheme.colorScheme.surface
+    )
+    val hairlineColor = MaterialTheme.colorScheme.outline.copy(alpha = if (isDark) 0.25f else 0.22f)
+
     ModalBottomSheet(
         onDismissRequest = {
             if (isTypingMode) {
@@ -230,6 +244,7 @@ fun QuickAddPadSheet(
             shouldDismissOnBackPress = !isTypingMode
         ),
         containerColor = MaterialTheme.colorScheme.background,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = null
     ) {
         Column(
@@ -238,42 +253,34 @@ fun QuickAddPadSheet(
                 .imePadding()
                 .navigationBarsPadding()
                 .verticalScroll(scrollState)
-                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            // 1. Header Row
+            // 1. Sleek Single-Line Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "لوحة الإضافة السريعة باللمس",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "اضغط على المربع لإضافة السلعة أو إزالتها فوراً بدون كتابة",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "إضافة سريعة باللمس",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontWeight = FontWeight.Bold
+                )
 
                 IconButton(
                     onClick = onDismiss,
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f))
                         .testTag("close_quick_pad_button")
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Close,
                         contentDescription = "إغلاق اللوحة",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
@@ -285,61 +292,50 @@ fun QuickAddPadSheet(
                 onDismiss = onDismissUndo
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            // 2. Vendor Selector Strip (Warm Tonal Highlight)
+            // 2. Compact Vendor Selector Strip
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 vendors.forEach { vendor ->
                     val isSelected = vendor.id == activeVendorId
                     val itemCount = shoppingItems.count { it.vendorId == vendor.id && !it.isDeleted && !it.isPurchased }
+                    val selectedContainer = heroPrimaryContainerColor()
+                    val selectedContent = heroPrimaryContentColor()
+
                     Surface(
                         modifier = Modifier
-                            .heightIn(min = 50.dp)
-                            .clip(RoundedCornerShape(16.dp))
+                            .heightIn(min = 38.dp)
+                            .clip(RoundedCornerShape(12.dp))
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onSelectVendor(vendor.id)
                             }
                             .testTag("pad_vendor_tile_${vendor.id}"),
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surface
-                        },
-                        border = BorderStroke(
-                            width = if (isSelected) 2.dp else 1.dp,
-                            color = if (isSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline
-                        ),
-                        shape = RoundedCornerShape(16.dp)
+                        color = if (isSelected) selectedContainer else MaterialTheme.colorScheme.surface,
+                        border = if (isSelected) heroPrimaryDarkBorder() else ambientCardBorder(),
+                        shape = RoundedCornerShape(12.dp)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
                                 imageVector = VendorIconMapper.getIcon(vendor.iconKey, vendor.name),
                                 contentDescription = vendor.name,
-                                tint = if (isSelected) {
-                                    MaterialTheme.colorScheme.secondary
-                                } else {
-                                    MaterialTheme.colorScheme.primary
-                                },
-                                modifier = Modifier.size(20.dp)
+                                tint = if (isSelected) selectedContent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = vendor.name,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (isSelected) selectedContent else MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 softWrap = false
@@ -347,23 +343,23 @@ fun QuickAddPadSheet(
                             if (itemCount > 0) {
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(RoundedCornerShape(7.dp))
                                         .background(
                                             if (isSelected) {
-                                                MaterialTheme.colorScheme.secondary
+                                                selectedContent.copy(alpha = 0.22f)
                                             } else {
-                                                MaterialTheme.colorScheme.secondaryContainer
+                                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
                                             }
                                         )
-                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                        .padding(horizontal = 6.dp, vertical = 1.dp)
                                 ) {
                                     Text(
                                         text = itemCount.toString(),
-                                        style = MaterialTheme.typography.labelMedium,
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = if (isSelected) {
-                                            MaterialTheme.colorScheme.onSecondary
+                                            selectedContent
                                         } else {
-                                            MaterialTheme.colorScheme.onSecondaryContainer
+                                            MaterialTheme.colorScheme.onPrimaryContainer
                                         },
                                         fontWeight = FontWeight.Bold
                                     )
@@ -376,25 +372,41 @@ fun QuickAddPadSheet(
 
             // When not actively typing in the bottom custom input, show the tactile grid and quick notes
             if (!isTypingMode) {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                // 3. 3-Column Oversized Tactile Item Grid
-                Text(
-                    text = "سلع ${currentVendor?.name ?: "البائع"} (اضغط للإضافة الفورية):",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontWeight = FontWeight.Bold
-                )
+                // 3. Balanced Tactile Item Grid
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "سلع ${currentVendor?.name ?: "البائع"}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "اضغط للإضافة أو الإزالة",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(7.dp))
 
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 98.dp),
+                    columns = GridCells.Adaptive(minSize = 96.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 140.dp, max = 220.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                        .heightIn(min = 140.dp, max = 256.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(vertical = 2.dp)
                 ) {
                     items(vendorDictionaryItems, key = { it.id }) { dictItem ->
@@ -404,8 +416,8 @@ fun QuickAddPadSheet(
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 64.dp)
-                                .clip(RoundedCornerShape(16.dp))
+                                .heightIn(min = 54.dp)
+                                .clip(RoundedCornerShape(13.dp))
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     onToggleTile(dictItem, activeVendorId)
@@ -416,21 +428,18 @@ fun QuickAddPadSheet(
                             } else {
                                 MaterialTheme.colorScheme.surface
                             },
-                            border = BorderStroke(
-                                width = if (isAdded) 2.dp else 1.dp,
-                                color = if (isAdded) {
-                                    MaterialTheme.colorScheme.tertiary
-                                } else {
-                                    MaterialTheme.colorScheme.outline
-                                }
-                            ),
-                            shape = RoundedCornerShape(16.dp),
+                            border = if (isAdded) {
+                                BorderStroke(1.5.dp, MaterialTheme.colorScheme.tertiary)
+                            } else {
+                                ambientCardBorder()
+                            },
+                            shape = RoundedCornerShape(13.dp),
                             shadowElevation = if (isAdded) 0.dp else 1.dp
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                                    .padding(horizontal = 8.dp, vertical = 7.dp),
                                 verticalArrangement = Arrangement.Center,
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
@@ -443,9 +452,9 @@ fun QuickAddPadSheet(
                                             imageVector = Icons.Filled.CheckCircle,
                                             contentDescription = "مضاف",
                                             tint = MaterialTheme.colorScheme.tertiary,
-                                            modifier = Modifier.size(16.dp)
+                                            modifier = Modifier.size(14.dp)
                                         )
-                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Spacer(modifier = Modifier.width(3.dp))
                                     }
                                     Text(
                                         text = dictItem.name,
@@ -456,7 +465,7 @@ fun QuickAddPadSheet(
                                             MaterialTheme.colorScheme.onSurface
                                         },
                                         fontWeight = FontWeight.Bold,
-                                        maxLines = 2,
+                                        maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
@@ -464,7 +473,7 @@ fun QuickAddPadSheet(
                                 if (isAdded && existingInList != null && existingInList.note.isNotBlank()) {
                                     Text(
                                         text = existingInList.note,
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.tertiary,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
@@ -473,12 +482,13 @@ fun QuickAddPadSheet(
                                 } else {
                                     Text(
                                         text = if (isAdded) "في القائمة" else "+ أضف",
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = if (isAdded) {
                                             MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f)
                                         } else {
-                                            MaterialTheme.colorScheme.secondary
-                                        }
+                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.68f)
+                                        },
+                                        fontWeight = FontWeight.Medium
                                     )
                                 }
                             }
@@ -490,42 +500,94 @@ fun QuickAddPadSheet(
                 if (activeTargetItem != null) {
                     Spacer(modifier = Modifier.height(10.dp))
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = ambientCardBorder(),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "مقدار أو ملاحظة بلمسة واحدة لـ «${activeTargetItem.name}»:",
+                                    text = "مقدار «${activeTargetItem.name}»:",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.weight(1f)
                                 )
-                                IconButton(
-                                    onClick = {
-                                        showAddCustomUnitForTarget = false
-                                        onClearTargetItem()
-                                    },
-                                    modifier = Modifier.size(30.dp)
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Close,
-                                        contentDescription = "إخفاء شريط المقادير",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp)
-                                    )
+                                    Surface(
+                                        modifier = Modifier
+                                            .heightIn(min = 28.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                showAddCustomUnitForTarget = !showAddCustomUnitForTarget
+                                            }
+                                            .testTag("add_custom_unit_chip"),
+                                        color = if (showAddCustomUnitForTarget) {
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                                        },
+                                        border = BorderStroke(
+                                            width = 0.8.dp,
+                                            color = if (showAddCustomUnitForTarget) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                                            }
+                                        ),
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Add,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Text(
+                                                text = "خاص",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+
+                                    IconButton(
+                                        onClick = {
+                                            showAddCustomUnitForTarget = false
+                                            onClearTargetItem()
+                                        },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Close,
+                                            contentDescription = "إخفاء شريط المقادير",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
                                 }
                             }
-                            Spacer(modifier = Modifier.height(8.dp))
+
                             FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 smartQuickNotes.forEach { noteOption ->
                                     val isNoteSelected = activeTargetItem.note.trim() == noteOption ||
@@ -533,8 +595,8 @@ fun QuickAddPadSheet(
                                     val isCustomUnit = targetCustomUnitsSet.contains(noteOption)
                                     Surface(
                                         modifier = Modifier
-                                            .heightIn(min = 38.dp)
-                                            .clip(RoundedCornerShape(12.dp))
+                                            .heightIn(min = 32.dp)
+                                            .clip(RoundedCornerShape(9.dp))
                                             .clickable {
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 val composed = CurrencyFormatter.applySmartBaseUnit(
@@ -544,41 +606,39 @@ fun QuickAddPadSheet(
                                                 onApplyQuickNote(composed)
                                             },
                                         color = if (isNoteSelected) {
-                                            MaterialTheme.colorScheme.secondary
+                                            heroPrimaryContainerColor()
                                         } else {
-                                            MaterialTheme.colorScheme.surface
+                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
                                         },
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (isNoteSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline
-                                        ),
-                                        shape = RoundedCornerShape(12.dp)
+                                        border = if (isNoteSelected) heroPrimaryDarkBorder() else ambientCardBorder(),
+                                        shape = RoundedCornerShape(9.dp)
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             Text(
                                                 text = noteOption,
-                                                style = MaterialTheme.typography.labelLarge,
+                                                style = MaterialTheme.typography.labelMedium,
                                                 color = if (isNoteSelected) {
-                                                    MaterialTheme.colorScheme.onSecondary
+                                                    heroPrimaryContentColor()
                                                 } else {
                                                     MaterialTheme.colorScheme.onSurface
-                                                }
+                                                },
+                                                fontWeight = FontWeight.Bold
                                             )
                                             if (isCustomUnit) {
                                                 Icon(
                                                     imageVector = Icons.Outlined.Close,
                                                     contentDescription = "حذف المقدار الخاص",
                                                     tint = if (isNoteSelected) {
-                                                        MaterialTheme.colorScheme.onSecondary
+                                                        heroPrimaryContentColor()
                                                     } else {
                                                         MaterialTheme.colorScheme.error
                                                     },
                                                     modifier = Modifier
-                                                        .size(16.dp)
+                                                        .size(14.dp)
                                                         .clickable {
                                                             onRemoveCustomUnit(activeTargetItem.name, noteOption)
                                                         }
@@ -587,56 +647,24 @@ fun QuickAddPadSheet(
                                         }
                                     }
                                 }
-
-                                // "+ مقدار خاص" chip to add a custom unit specifically for this item
-                                Surface(
-                                    modifier = Modifier
-                                        .heightIn(min = 38.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .clickable {
-                                            showAddCustomUnitForTarget = !showAddCustomUnitForTarget
-                                        }
-                                        .testTag("add_custom_unit_chip"),
-                                    color = MaterialTheme.colorScheme.secondaryContainer,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Add,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Text(
-                                            text = "مقدار خاص",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
                             }
 
-                            // Composable Size & Count Modifiers Row (صغيرة، متوسطة، كبيرة، ×2، ×3...)
+                            // Composable Size & Count Modifiers Row (single horizontal row)
                             if (smartTargetModifiers.isNotEmpty()) {
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = "الحجم أو العدد (يُدمج مع الوحدة أعلاه):",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.tertiary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                FlowRow(
+                                val defaultContainer = smartQuickNotes.firstOrNull() ?: "علبة"
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    val defaultContainer = smartQuickNotes.firstOrNull() ?: "علبة"
+                                    Text(
+                                        text = "الحجم:",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = FontWeight.Bold
+                                    )
                                     smartTargetModifiers.forEach { modChip ->
                                         val isModActive = CurrencyFormatter.isNoteModifierActive(
                                             activeTargetItem.note,
@@ -644,8 +672,8 @@ fun QuickAddPadSheet(
                                         )
                                         Surface(
                                             modifier = Modifier
-                                                .heightIn(min = 34.dp)
-                                                .clip(RoundedCornerShape(10.dp))
+                                                .heightIn(min = 30.dp)
+                                                .clip(RoundedCornerShape(8.dp))
                                                 .clickable {
                                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                     val composed = CurrencyFormatter.applySmartNoteModifier(
@@ -656,25 +684,29 @@ fun QuickAddPadSheet(
                                                     onApplyQuickNote(composed)
                                                 },
                                             color = if (isModActive) {
-                                                MaterialTheme.colorScheme.tertiary
+                                                MaterialTheme.colorScheme.primaryContainer
                                             } else {
                                                 MaterialTheme.colorScheme.surface
                                             },
                                             border = BorderStroke(
-                                                1.dp,
-                                                if (isModActive) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline
+                                                width = if (isModActive) 1.2.dp else 0.8.dp,
+                                                color = if (isModActive) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                                                }
                                             ),
-                                            shape = RoundedCornerShape(10.dp)
+                                            shape = RoundedCornerShape(8.dp)
                                         ) {
                                             Box(
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Text(
                                                     text = modChip,
-                                                    style = MaterialTheme.typography.labelMedium,
+                                                    style = MaterialTheme.typography.labelSmall,
                                                     color = if (isModActive) {
-                                                        MaterialTheme.colorScheme.onTertiary
+                                                        MaterialTheme.colorScheme.onPrimaryContainer
                                                     } else {
                                                         MaterialTheme.colorScheme.onSurface
                                                     },
@@ -687,53 +719,50 @@ fun QuickAddPadSheet(
                             }
 
                             if (showAddCustomUnitForTarget) {
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = "ربط هذا المقدار في حاسبة الثمن بـ:",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
+                                HorizontalDivider(color = hairlineColor, thickness = 0.6.dp)
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     val tabChoices = listOf(
-                                        "COUNT" to "3. بالعدد / العلبة",
-                                        "WEIGHT" to "1. بالوزن",
-                                        "FIXED" to "2. مبلغ مقطوع"
+                                        "COUNT" to "بالعدد / العلبة",
+                                        "WEIGHT" to "بالوزن",
+                                        "FIXED" to "مبلغ مقطوع"
                                     )
                                     tabChoices.forEach { (tabKey, tabLabel) ->
                                         val isTabSelected = newCustomUnitTargetTab == tabKey
                                         Surface(
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .clip(RoundedCornerShape(10.dp))
+                                                .clip(RoundedCornerShape(8.dp))
                                                 .clickable { newCustomUnitTargetTab = tabKey }
                                                 .testTag("custom_unit_target_tab_$tabKey"),
                                             color = if (isTabSelected) {
-                                                MaterialTheme.colorScheme.secondaryContainer
+                                                MaterialTheme.colorScheme.primaryContainer
                                             } else {
-                                                MaterialTheme.colorScheme.surface
+                                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
                                             },
                                             border = BorderStroke(
-                                                width = if (isTabSelected) 1.5.dp else 1.dp,
-                                                color = if (isTabSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline
+                                                width = if (isTabSelected) 1.2.dp else 0.8.dp,
+                                                color = if (isTabSelected) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                                                }
                                             ),
-                                            shape = RoundedCornerShape(10.dp)
+                                            shape = RoundedCornerShape(8.dp)
                                         ) {
                                             Box(
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Text(
                                                     text = tabLabel,
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = if (isTabSelected) {
-                                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                                        MaterialTheme.colorScheme.onPrimaryContainer
                                                     } else {
-                                                        MaterialTheme.colorScheme.onSurface
+                                                        MaterialTheme.colorScheme.onSurfaceVariant
                                                     },
                                                     fontWeight = FontWeight.Bold,
                                                     maxLines = 1,
@@ -743,7 +772,6 @@ fun QuickAddPadSheet(
                                         }
                                     }
                                 }
-                                Spacer(modifier = Modifier.height(6.dp))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -752,9 +780,10 @@ fun QuickAddPadSheet(
                                     OutlinedTextField(
                                         value = newCustomUnitText,
                                         onValueChange = { newCustomUnitText = it },
-                                        placeholder = { Text("مثال: قرعة كبيرة، نص باكية...") },
+                                        placeholder = { Text("قرعة كبيرة، نص باكية...", maxLines = 1) },
                                         singleLine = true,
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = fieldColors,
                                         modifier = Modifier.weight(1f)
                                     )
                                     Button(
@@ -773,9 +802,10 @@ fun QuickAddPadSheet(
                                             }
                                         },
                                         enabled = newCustomUnitText.trim().isNotEmpty(),
-                                        shape = RoundedCornerShape(12.dp)
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.height(48.dp)
                                     ) {
-                                        Text("حفظ")
+                                        Text("حفظ", fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -785,63 +815,113 @@ fun QuickAddPadSheet(
             }
 
             Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+            HorizontalDivider(color = hairlineColor, thickness = 0.7.dp)
             Spacer(modifier = Modifier.height(8.dp))
 
-            // 5. Custom New Item Input Row (Always clearly visible above keyboard!)
+            // 5. Balanced, Compact Custom New Item Form
             Surface(
                 color = if (isTypingMode) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background,
-                border = if (isTypingMode) BorderStroke(1.5.dp, MaterialTheme.colorScheme.secondary) else null,
-                shape = RoundedCornerShape(16.dp),
+                border = if (isTypingMode) BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)) else null,
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(if (isTypingMode) 12.dp else 0.dp)
+                        .padding(if (isTypingMode) 10.dp else 0.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "أو اكتب غرضاً جديداً (يتعلمه القاموس تلقائياً):",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f)
-                        )
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "غرض جديد",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            if (autoMatchedVendorName != null) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.75f),
+                                    shape = RoundedCornerShape(7.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.AutoAwesome,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.tertiary,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Text(
+                                            text = autoMatchedVendorName,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            } else if (currentVendor != null) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                                    shape = RoundedCornerShape(7.dp)
+                                ) {
+                                    Text(
+                                        text = "إلى: ${currentVendor.name}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+
                         if (isTypingMode) {
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Surface(
                                 modifier = Modifier
-                                    .heightIn(min = 34.dp)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .heightIn(min = 30.dp)
+                                    .clip(RoundedCornerShape(8.dp))
                                     .clickable {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         hideKeyboardAndExitTyping()
                                     }
                                     .testTag("hide_keyboard_button"),
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
-                                shape = RoundedCornerShape(10.dp)
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                border = ambientCardBorder(),
+                                shape = RoundedCornerShape(8.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.KeyboardHide,
                                         contentDescription = "إخفاء الكيبورد",
-                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.size(16.dp)
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(14.dp)
                                     )
                                     Text(
-                                        text = "إخفاء الكيبورد",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        text = "إخفاء",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
                                         softWrap = false
@@ -851,124 +931,93 @@ fun QuickAddPadSheet(
                         }
                     }
 
-                    if (autoMatchedVendorName != null) {
-                        Row(
-                            modifier = Modifier.padding(top = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.AutoAwesome,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.tertiary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "سيُضاف تلقائياً إلى: $autoMatchedVendorName",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.tertiary,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    } else if (currentVendor != null) {
-                        Text(
-                            text = "سيُضاف إلى: ${currentVendor.name}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 2.dp)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Column(
+                    // Single balanced row: [Name] + [Note] + [+ أضف]
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         OutlinedTextField(
                             value = itemNameInput,
                             onValueChange = onItemNameChanged,
                             placeholder = {
                                 Text(
-                                    text = "اسم الغرض (مثال: شعرية، خميرة...)",
+                                    text = "اسم الغرض...",
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             },
                             singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(11.dp),
+                            colors = fieldColors,
                             modifier = Modifier
-                                .fillMaxWidth()
+                                .weight(1.2f)
                                 .onFocusChanged { isNameFieldFocused = it.isFocused }
                                 .testTag("add_item_name_input"),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                         )
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            OutlinedTextField(
-                                value = itemNoteInput,
-                                onValueChange = onItemNoteChanged,
-                                placeholder = {
-                                    Text(
-                                        text = "المقدار أو ملاحظة (اختياري)...",
-                                        maxLines = 1,
+                        OutlinedTextField(
+                            value = itemNoteInput,
+                            onValueChange = onItemNoteChanged,
+                            placeholder = {
+                                Text(
+                                    text = "المقدار...",
+                                    maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .onFocusChanged { isNoteFieldFocused = it.isFocused }
-                                    .testTag("add_item_note_input"),
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                                keyboardActions = KeyboardActions(
-                                    onDone = {
-                                        onSubmitCustomItem()
-                                        hideKeyboardAndExitTyping()
-                                    }
                                 )
-                            )
-
-                            Button(
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(11.dp),
+                            colors = fieldColors,
+                            modifier = Modifier
+                                .weight(0.85f)
+                                .onFocusChanged { isNoteFieldFocused = it.isFocused }
+                                .testTag("add_item_note_input"),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(
+                                onDone = {
                                     onSubmitCustomItem()
                                     hideKeyboardAndExitTyping()
-                                },
-                                enabled = itemNameInput.trim().isNotEmpty(),
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-                                modifier = Modifier
-                                    .height(54.dp)
-                                    .testTag("submit_add_item_button"),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.secondary
-                                ),
-                                shape = RoundedCornerShape(12.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Add,
-                                    contentDescription = "إضافة",
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "أضف",
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
+                                }
+                            )
+                        )
+
+                        Button(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onSubmitCustomItem()
+                                hideKeyboardAndExitTyping()
+                            },
+                            enabled = itemNameInput.trim().isNotEmpty(),
+                            contentPadding = PaddingValues(horizontal = 11.dp, vertical = 0.dp),
+                            modifier = Modifier
+                                .height(52.dp)
+                                .testTag("submit_add_item_button"),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = heroPrimaryContainerColor(),
+                                contentColor = heroPrimaryContentColor()
+                            ),
+                            shape = RoundedCornerShape(11.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Add,
+                                contentDescription = "إضافة",
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = "أضف",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                     }
 
-                    // Smart 1-Tap Unit Chips while typing a new item (e.g. "أتاي" -> علبة، "جافيل" -> قرعة، لتر)
+                    // Smart 1-Tap Unit Chips while typing a new item
                     if (itemNameInput.trim().isNotEmpty() || isTypingMode) {
-                        Spacer(modifier = Modifier.height(8.dp))
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -977,8 +1026,8 @@ fun QuickAddPadSheet(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "مقدار سريع:",
-                                style = MaterialTheme.typography.labelMedium,
+                                text = "مقدار:",
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = FontWeight.Bold
                             )
@@ -986,34 +1035,31 @@ fun QuickAddPadSheet(
                                 val isUnitSelected = itemNoteInput.trim() == unitChip
                                 Surface(
                                     modifier = Modifier
-                                        .heightIn(min = 34.dp)
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .heightIn(min = 30.dp)
+                                        .clip(RoundedCornerShape(8.dp))
                                         .clickable {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             onItemNoteChanged(if (isUnitSelected) "" else unitChip)
                                         },
                                     color = if (isUnitSelected) {
-                                        MaterialTheme.colorScheme.secondary
+                                        heroPrimaryContainerColor()
                                     } else {
-                                        MaterialTheme.colorScheme.surfaceVariant
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                                     },
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (isUnitSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline
-                                    ),
-                                    shape = RoundedCornerShape(10.dp)
+                                    border = if (isUnitSelected) heroPrimaryDarkBorder() else ambientCardBorder(),
+                                    shape = RoundedCornerShape(8.dp)
                                 ) {
                                     Box(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = unitChip,
-                                            style = MaterialTheme.typography.labelMedium,
+                                            style = MaterialTheme.typography.labelSmall,
                                             color = if (isUnitSelected) {
-                                                MaterialTheme.colorScheme.onSecondary
+                                                heroPrimaryContentColor()
                                             } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                                MaterialTheme.colorScheme.onSurface
                                             },
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,

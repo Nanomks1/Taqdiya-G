@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +21,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -50,10 +53,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -82,6 +88,8 @@ import az.pdr.taqdiya2.ui.viewmodel.HomePrepUiState
 import az.pdr.taqdiya2.util.CurrencyFormatter
 import az.pdr.taqdiya2.util.PriceEvaluation
 import az.pdr.taqdiya2.util.PriceTrendAnalyzer
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 @Composable
@@ -128,8 +136,8 @@ fun AtVendorScreen(
     }
 
     var pricingItem by remember { mutableStateOf<ShoppingItemEntity?>(null) }
-    var showConfirmVendorPayment by remember { mutableStateOf(false) }
-    var showVendorPendingBalanceSheet by remember { mutableStateOf(false) }
+    var confirmPaymentVendorId by remember { mutableStateOf<Long?>(null) }
+    var pendingBalanceVendorId by remember { mutableStateOf<Long?>(null) }
 
     // Filter only vendors who have items in today's round
     val activeRoundItems = remember(uiState.shoppingItems) {
@@ -144,28 +152,6 @@ fun AtVendorScreen(
     val selectedVendor: VendorEntity? = remember(vendorsWithItems, uiState.selectedMarketVendorId) {
         vendorsWithItems.firstOrNull { it.id == uiState.selectedMarketVendorId }
             ?: vendorsWithItems.firstOrNull()
-    }
-
-    val currentVendorItems = remember(activeRoundItems, selectedVendor) {
-        if (selectedVendor == null) emptyList()
-        else activeRoundItems.filter { it.vendorId == selectedVendor.id }
-    }
-
-    // Waiting (unpurchased) items on top, Purchased items on bottom
-    val waitingItems = remember(currentVendorItems) {
-        currentVendorItems.filter { !it.isPurchased }
-    }
-    val purchasedItems = remember(currentVendorItems) {
-        currentVendorItems.filter { it.isPurchased }
-    }
-
-    val currentVendorCalculatedTotalDirhams = remember(purchasedItems) {
-        purchasedItems.sumOf { it.totalDirhams }
-    }
-
-    val currentVendorConfirmedPayment = remember(uiState.vendorPayments, selectedVendor) {
-        if (selectedVendor == null) null
-        else uiState.vendorPayments.firstOrNull { it.vendorId == selectedVendor.id }
     }
 
     if (vendorsWithItems.isEmpty()) {
@@ -271,274 +257,371 @@ fun AtVendorScreen(
             }
         }
     } else {
+        val selectedIndex = remember(vendorsWithItems, selectedVendor) {
+            vendorsWithItems.indexOfFirst { it.id == selectedVendor?.id }.coerceAtLeast(0)
+        }
+        val pagerState = rememberPagerState(
+            initialPage = selectedIndex,
+            pageCount = { vendorsWithItems.size }
+        )
+        val tabsListState = rememberLazyListState()
+        val coroutineScope = rememberCoroutineScope()
+        var programmaticTargetPage by remember { mutableStateOf<Int?>(null) }
+
+        // Sync pager swipe -> ViewModel selected vendor once settled
+        LaunchedEffect(pagerState, vendorsWithItems) {
+            snapshotFlow { pagerState.settledPage }
+                .distinctUntilChanged()
+                .collect { page ->
+                    val pageVendor = vendorsWithItems.getOrNull(page)
+                    if (programmaticTargetPage == null &&
+                        pageVendor != null &&
+                        pageVendor.id != uiState.selectedMarketVendorId
+                    ) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSelectMarketVendor(pageVendor.id)
+                    }
+                }
+        }
+
+        // Auto-scroll pinned vendor tab strip whenever current page changes
+        LaunchedEffect(pagerState.currentPage, vendorsWithItems.size) {
+            if (pagerState.currentPage in vendorsWithItems.indices) {
+                tabsListState.animateScrollToItem(pagerState.currentPage)
+            }
+        }
+
+        // Sync external selectedVendor changes -> pager page
+        LaunchedEffect(selectedIndex, vendorsWithItems.size) {
+            if (selectedIndex in vendorsWithItems.indices &&
+                pagerState.currentPage != selectedIndex &&
+                !pagerState.isScrollInProgress &&
+                programmaticTargetPage == null
+            ) {
+                pagerState.animateScrollToPage(selectedIndex)
+                tabsListState.animateScrollToItem(selectedIndex)
+            }
+        }
+
+        val activeBarVendor = vendorsWithItems.getOrNull(pagerState.currentPage) ?: selectedVendor
+        val activeBarVendorItems = remember(activeRoundItems, activeBarVendor) {
+            if (activeBarVendor == null) emptyList()
+            else activeRoundItems.filter { it.vendorId == activeBarVendor.id }
+        }
+        val activeBarWaitingItems = remember(activeBarVendorItems) {
+            activeBarVendorItems.filter { !it.isPurchased }
+        }
+        val activeBarPurchasedItems = remember(activeBarVendorItems) {
+            activeBarVendorItems.filter { it.isPurchased }
+        }
+        val activeBarCalcTotal = remember(activeBarPurchasedItems) {
+            activeBarPurchasedItems.sumOf { it.totalDirhams }
+        }
+        val activeBarConfirmedPayment = remember(uiState.vendorPayments, activeBarVendor) {
+            if (activeBarVendor == null) null
+            else uiState.vendorPayments.firstOrNull { it.vendorId == activeBarVendor.id }
+        }
+
         Column(
             modifier = modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            // Main Scrollable Market Area
-            LazyColumn(
+            // 1. Pinned Compact Market Header + Auto-Scrolling Horizontal Vendor Tabs (D style)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "بائعو الجولة (${vendorsWithItems.size}):",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CalmOutlinedActionButton(
+                            text = "مصروف عابر",
+                            icon = Icons.Outlined.Add,
+                            iconContentDescription = "مصروف عابر",
+                            iconTint = MaterialTheme.colorScheme.primary,
+                            minHeight = 30.dp,
+                            horizontalPadding = 8.dp,
+                            verticalPadding = 4.dp,
+                            onClick = onOpenPassingExpenseClick,
+                            modifier = Modifier.testTag("market_passing_expense_button")
+                        )
+
+                        Surface(
+                            modifier = Modifier
+                                .heightIn(min = 30.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(onClick = onToggleKeepScreenAwake)
+                                .testTag("toggle_keep_screen_awake_button"),
+                            color = if (uiState.keepScreenAwakeInMarket) {
+                                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f)
+                            } else {
+                                MaterialTheme.colorScheme.surface
+                            },
+                            border = if (uiState.keepScreenAwakeInMarket) null else ambientCardBorder(),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.LightMode,
+                                    contentDescription = "إضاءة الشاشة",
+                                    tint = if (uiState.keepScreenAwakeInMarket) {
+                                        MaterialTheme.colorScheme.onTertiaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = if (uiState.keepScreenAwakeInMarket) "مضاءة" else "عادية",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (uiState.keepScreenAwakeInMarket) {
+                                        MaterialTheme.colorScheme.onTertiaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                LazyRow(
+                    state = tabsListState,
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    itemsIndexed(vendorsWithItems, key = { _, v -> "tab_${v.id}" }) { index, vendor ->
+                        val isSelected = activeBarVendor?.id == vendor.id
+                        val vItems = activeRoundItems.filter { it.vendorId == vendor.id }
+                        val vBought = vItems.count { it.isPurchased }
+                        val vTotalCount = vItems.size
+                        val vAllDone = vBought == vTotalCount && vTotalCount > 0
+                        val pillShape = RoundedCornerShape(12.dp)
+                        val selectedContainer = heroPrimaryContainerColor()
+                        val selectedContent = heroPrimaryContentColor()
+                        val countLabel = if (vBought == 0) "($vTotalCount)" else "($vBought/$vTotalCount)"
+
+                        Surface(
+                            modifier = Modifier
+                                .heightIn(min = 36.dp)
+                                .ambientCardShadow(
+                                    shape = pillShape,
+                                    elevation = if (isSelected) 3.dp else 1.dp
+                                )
+                                .clip(pillShape)
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSelectMarketVendor(vendor.id)
+                                    programmaticTargetPage = index
+                                    coroutineScope.launch {
+                                        try {
+                                            pagerState.animateScrollToPage(index)
+                                        } finally {
+                                            programmaticTargetPage = null
+                                        }
+                                    }
+                                }
+                                .testTag("market_vendor_tab_${vendor.id}"),
+                            color = when {
+                                isSelected -> selectedContainer
+                                vAllDone -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.75f)
+                                else -> MaterialTheme.colorScheme.surface
+                            },
+                            border = if (isSelected) heroPrimaryDarkBorder() else ambientCardBorder(),
+                            shape = pillShape
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                if (vAllDone) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Check,
+                                        contentDescription = null,
+                                        tint = if (isSelected) selectedContent else MaterialTheme.colorScheme.tertiary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                                Text(
+                                    text = vendor.name,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = when {
+                                        isSelected -> selectedContent
+                                        vAllDone -> MaterialTheme.colorScheme.onTertiaryContainer
+                                        else -> MaterialTheme.colorScheme.onSurface
+                                    },
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.widthIn(max = 138.dp)
+                                )
+                                Text(
+                                    text = countLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = when {
+                                        isSelected -> selectedContent.copy(alpha = 0.90f)
+                                        vAllDone -> MaterialTheme.colorScheme.tertiary
+                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.16f),
+                thickness = 0.6.dp
+            )
+
+            // 2. Horizontal Swipeable Vendor Pages (RTL-native HorizontalPager)
+            HorizontalPager(
+                state = pagerState,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                // 1. Compact Market Header + Horizontal Text-Pill Vendor Tabs (D style)
-                item(key = "market_vendor_selector") {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "بائعو الجولة (${vendorsWithItems.size}):",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onBackground,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                CalmOutlinedActionButton(
-                                    text = "مصروف عابر",
-                                    icon = Icons.Outlined.Add,
-                                    iconContentDescription = "مصروف عابر",
-                                    iconTint = MaterialTheme.colorScheme.primary,
-                                    minHeight = 30.dp,
-                                    horizontalPadding = 8.dp,
-                                    verticalPadding = 4.dp,
-                                    onClick = onOpenPassingExpenseClick,
-                                    modifier = Modifier.testTag("market_passing_expense_button")
-                                )
-
-                                Surface(
-                                    modifier = Modifier
-                                        .heightIn(min = 30.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .clickable(onClick = onToggleKeepScreenAwake)
-                                        .testTag("toggle_keep_screen_awake_button"),
-                                    color = if (uiState.keepScreenAwakeInMarket) {
-                                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f)
-                                    } else {
-                                        MaterialTheme.colorScheme.surface
-                                    },
-                                    border = if (uiState.keepScreenAwakeInMarket) null else ambientCardBorder(),
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.LightMode,
-                                            contentDescription = "إضاءة الشاشة",
-                                            tint = if (uiState.keepScreenAwakeInMarket) {
-                                                MaterialTheme.colorScheme.onTertiaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = if (uiState.keepScreenAwakeInMarket) "مضاءة" else "عادية",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (uiState.keepScreenAwakeInMarket) {
-                                                MaterialTheme.colorScheme.onTertiaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        // Compact Horizontal Text-Pill Vendor Tabs (D style)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            vendorsWithItems.forEach { vendor ->
-                                val isSelected = selectedVendor?.id == vendor.id
-                                val vItems = activeRoundItems.filter { it.vendorId == vendor.id }
-                                val vBought = vItems.count { it.isPurchased }
-                                val vTotalCount = vItems.size
-                                val vAllDone = vBought == vTotalCount && vTotalCount > 0
-                                val pillShape = RoundedCornerShape(12.dp)
-                                val selectedContainer = heroPrimaryContainerColor()
-                                val selectedContent = heroPrimaryContentColor()
-                                val countLabel = if (vBought == 0) "($vTotalCount)" else "($vBought/$vTotalCount)"
-
-                                Surface(
-                                    modifier = Modifier
-                                        .heightIn(min = 36.dp)
-                                        .ambientCardShadow(
-                                            shape = pillShape,
-                                            elevation = if (isSelected) 3.dp else 1.dp
-                                        )
-                                        .clip(pillShape)
-                                        .clickable {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            onSelectMarketVendor(vendor.id)
-                                        }
-                                        .testTag("market_vendor_tab_${vendor.id}"),
-                                    color = when {
-                                        isSelected -> selectedContainer
-                                        vAllDone -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.75f)
-                                        else -> MaterialTheme.colorScheme.surface
-                                    },
-                                    border = if (isSelected) heroPrimaryDarkBorder() else ambientCardBorder(),
-                                    shape = pillShape
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                    ) {
-                                        if (vAllDone) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Check,
-                                                contentDescription = null,
-                                                tint = if (isSelected) selectedContent else MaterialTheme.colorScheme.tertiary,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                        }
-                                        Text(
-                                            text = vendor.name,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = when {
-                                                isSelected -> selectedContent
-                                                vAllDone -> MaterialTheme.colorScheme.onTertiaryContainer
-                                                else -> MaterialTheme.colorScheme.onSurface
-                                            },
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.widthIn(max = 138.dp)
-                                        )
-                                        Text(
-                                            text = countLabel,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = when {
-                                                isSelected -> selectedContent.copy(alpha = 0.90f)
-                                                vAllDone -> MaterialTheme.colorScheme.tertiary
-                                                else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                beyondViewportPageCount = 1,
+                key = { page -> vendorsWithItems.getOrNull(page)?.id ?: page }
+            ) { page ->
+                val pageVendor = vendorsWithItems.getOrNull(page) ?: return@HorizontalPager
+                val pageItems = remember(activeRoundItems, pageVendor.id) {
+                    activeRoundItems.filter { it.vendorId == pageVendor.id }
+                }
+                val pageWaiting = remember(pageItems) {
+                    pageItems.filter { !it.isPurchased }
+                }
+                val pagePurchased = remember(pageItems) {
+                    pageItems.filter { it.isPurchased }
                 }
 
-                // 2. Compact Pending Change Reminder Banner ("بقا ليا عندو / بقا ليه عندي") if non-zero
-                if (selectedVendor != null && abs(selectedVendor.pendingBalanceDirhams) > 0.009) {
-                    item(key = "vendor_pending_balance_banner") {
-                        val isVendorOwingMe = selectedVendor.pendingBalanceDirhams > 0.0
-                        val absPending = abs(selectedVendor.pendingBalanceDirhams)
-                        val rialPendingSuffix = if (uiState.appSettings.showRial) {
-                            " (${CurrencyFormatter.formatRials(absPending)})"
-                        } else {
-                            ""
-                        }
-                        val bannerShape = RoundedCornerShape(13.dp)
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .ambientCardShadow(shape = bannerShape, elevation = 3.dp)
-                                .clip(bannerShape)
-                                .clickable { showVendorPendingBalanceSheet = true }
-                                .testTag("vendor_pending_balance_banner"),
-                            color = if (isVendorOwingMe) {
-                                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f)
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Pending Change Reminder Banner ("بقا ليا عندو / بقا ليه عندي") if non-zero
+                    if (abs(pageVendor.pendingBalanceDirhams) > 0.009) {
+                        item(key = "vendor_pending_balance_banner_${pageVendor.id}") {
+                            val isVendorOwingMe = pageVendor.pendingBalanceDirhams > 0.0
+                            val absPending = abs(pageVendor.pendingBalanceDirhams)
+                            val rialPendingSuffix = if (uiState.appSettings.showRial) {
+                                " (${CurrencyFormatter.formatRials(absPending)})"
                             } else {
-                                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f)
-                            },
-                            shape = bannerShape
-                        ) {
-                            Row(
+                                ""
+                            }
+                            val bannerShape = RoundedCornerShape(13.dp)
+                            Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                    .ambientCardShadow(shape = bannerShape, elevation = 3.dp)
+                                    .clip(bannerShape)
+                                    .clickable {
+                                        onSelectMarketVendor(pageVendor.id)
+                                        pendingBalanceVendorId = pageVendor.id
+                                    }
+                                    .testTag("vendor_pending_balance_banner"),
+                                color = if (isVendorOwingMe) {
+                                    MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f)
+                                } else {
+                                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f)
+                                },
+                                shape = bannerShape
                             ) {
                                 Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Handshake,
-                                        contentDescription = null,
-                                        tint = if (isVendorOwingMe) {
-                                            MaterialTheme.colorScheme.onTertiaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.onErrorContainer
-                                        },
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = if (isVendorOwingMe) {
-                                            "تذكير: بقا ليا عندو ${CurrencyFormatter.formatDirhams(absPending)}$rialPendingSuffix"
-                                        } else {
-                                            "تذكير: بقا ليه عندي ${CurrencyFormatter.formatDirhams(absPending)}$rialPendingSuffix"
-                                        },
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = if (isVendorOwingMe) {
-                                            MaterialTheme.colorScheme.onTertiaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.onErrorContainer
-                                        },
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Handshake,
+                                            contentDescription = null,
+                                            tint = if (isVendorOwingMe) {
+                                                MaterialTheme.colorScheme.onTertiaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onErrorContainer
+                                            },
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = if (isVendorOwingMe) {
+                                                "تذكير: بقا ليا عندو ${CurrencyFormatter.formatDirhams(absPending)}$rialPendingSuffix"
+                                            } else {
+                                                "تذكير: بقا ليه عندي ${CurrencyFormatter.formatDirhams(absPending)}$rialPendingSuffix"
+                                            },
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = if (isVendorOwingMe) {
+                                                MaterialTheme.colorScheme.onTertiaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onErrorContainer
+                                            },
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
 
-                                Spacer(modifier = Modifier.width(6.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
 
-                                Surface(
-                                    color = MaterialTheme.colorScheme.surface,
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    Text(
-                                        text = "تصفية",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.surface,
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text(
+                                            text = "تصفية",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                }
 
-                // 3. Unified Vendor Workspace Card (Waiting Items inside ONE sleek card)
-                if (selectedVendor != null) {
-                    item(key = "vendor_unified_waiting_card") {
+                    // Unified Vendor Workspace Card (Waiting Items inside ONE sleek card)
+                    item(key = "vendor_unified_waiting_card_${pageVendor.id}") {
                         val cardShape = RoundedCornerShape(18.dp)
                         Surface(
                             modifier = Modifier
@@ -553,7 +636,6 @@ fun AtVendorScreen(
                                     .fillMaxWidth()
                                     .padding(horizontal = 12.dp, vertical = 10.dp)
                             ) {
-                                // Unified Vendor Header + Compact "صرف عالق" & "+ غرض"
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -572,23 +654,23 @@ fun AtVendorScreen(
                                         ) {
                                             Icon(
                                                 imageVector = VendorIconMapper.getIcon(
-                                                    selectedVendor.iconKey,
-                                                    selectedVendor.name
+                                                    pageVendor.iconKey,
+                                                    pageVendor.name
                                                 ),
-                                                contentDescription = selectedVendor.name,
+                                                contentDescription = pageVendor.name,
                                                 tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                         }
                                         Spacer(modifier = Modifier.width(7.dp))
                                         Text(
-                                            text = if (waitingItems.isNotEmpty()) {
-                                                "${selectedVendor.name} (${waitingItems.size})"
+                                            text = if (pageWaiting.isNotEmpty()) {
+                                                "${pageVendor.name} (${pageWaiting.size})"
                                             } else {
-                                                "اكتملت أغراض ${selectedVendor.name}!"
+                                                "اكتملت أغراض ${pageVendor.name}!"
                                             },
                                             style = MaterialTheme.typography.titleSmall,
-                                            color = if (waitingItems.isNotEmpty()) {
+                                            color = if (pageWaiting.isNotEmpty()) {
                                                 MaterialTheme.colorScheme.onSurface
                                             } else {
                                                 MaterialTheme.colorScheme.tertiary
@@ -613,7 +695,10 @@ fun AtVendorScreen(
                                             minHeight = 30.dp,
                                             horizontalPadding = 7.dp,
                                             verticalPadding = 4.dp,
-                                            onClick = { showVendorPendingBalanceSheet = true },
+                                            onClick = {
+                                                onSelectMarketVendor(pageVendor.id)
+                                                pendingBalanceVendorId = pageVendor.id
+                                            },
                                             modifier = Modifier.testTag("market_vendor_pending_balance_button")
                                         )
 
@@ -625,20 +710,20 @@ fun AtVendorScreen(
                                             minHeight = 30.dp,
                                             horizontalPadding = 8.dp,
                                             verticalPadding = 4.dp,
-                                            onClick = { onOpenQuickPadForVendor(selectedVendor.id) },
+                                            onClick = { onOpenQuickPadForVendor(pageVendor.id) },
                                             modifier = Modifier.testTag("market_add_extra_item_button")
                                         )
                                     }
                                 }
 
-                                if (waitingItems.isNotEmpty()) {
+                                if (pageWaiting.isNotEmpty()) {
                                     Spacer(modifier = Modifier.height(6.dp))
                                     HorizontalDivider(
                                         color = MaterialTheme.colorScheme.outline.copy(alpha = 0.30f),
                                         thickness = 0.7.dp
                                     )
 
-                                    waitingItems.forEachIndexed { index, item ->
+                                    pageWaiting.forEachIndexed { index, item ->
                                         if (index > 0) {
                                             HorizontalDivider(
                                                 color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f),
@@ -669,6 +754,7 @@ fun AtVendorScreen(
                                             showPriceTrendBadge = uiState.appSettings.showPriceTrendBadges,
                                             onOpenPricing = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                onSelectMarketVendor(pageVendor.id)
                                                 pricingItem = item
                                             },
                                             onQuickBuyFixed = { fixedAmountDh ->
@@ -700,9 +786,9 @@ fun AtVendorScreen(
                         }
                     }
 
-                    // 4. Unified Purchased Items ("في القفة") Card
-                    if (purchasedItems.isNotEmpty()) {
-                        item(key = "vendor_unified_purchased_card") {
+                    // Unified Purchased Items ("في القفة") Card
+                    if (pagePurchased.isNotEmpty()) {
+                        item(key = "vendor_unified_purchased_card_${pageVendor.id}") {
                             val purchasedShape = RoundedCornerShape(18.dp)
                             Surface(
                                 modifier = Modifier
@@ -729,7 +815,7 @@ fun AtVendorScreen(
                                             modifier = Modifier.size(18.dp)
                                         )
                                         Text(
-                                            text = "في القفة عند ${selectedVendor.name} (${CurrencyFormatter.formatItemsCount(purchasedItems.size)}):",
+                                            text = "في القفة عند ${pageVendor.name} (${CurrencyFormatter.formatItemsCount(pagePurchased.size)}):",
                                             style = MaterialTheme.typography.titleSmall,
                                             color = MaterialTheme.colorScheme.tertiary,
                                             fontWeight = FontWeight.Bold,
@@ -744,7 +830,7 @@ fun AtVendorScreen(
                                         thickness = 0.7.dp
                                     )
 
-                                    purchasedItems.forEachIndexed { index, item ->
+                                    pagePurchased.forEachIndexed { index, item ->
                                         if (index > 0) {
                                             HorizontalDivider(
                                                 color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f),
@@ -776,6 +862,7 @@ fun AtVendorScreen(
                                             showPriceTrendBadge = uiState.appSettings.showPriceTrendBadges,
                                             onEditPricing = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                onSelectMarketVendor(pageVendor.id)
                                                 pricingItem = item
                                             },
                                             onEditItemDetails = {
@@ -798,14 +885,14 @@ fun AtVendorScreen(
                 }
             }
 
-            // 5. Slimmer Floating Bottom Vendor Payment Bar
-            if (selectedVendor != null && (purchasedItems.isNotEmpty() || currentVendorConfirmedPayment != null)) {
-                val isConfirmedPaymentOutOfSync = currentVendorConfirmedPayment != null &&
-                    abs(currentVendorConfirmedPayment.calculatedTotalDirhams - currentVendorCalculatedTotalDirhams) > 0.009
+            // 3. Slimmer Floating Bottom Vendor Payment Bar (Synced with active swiped vendor)
+            if (activeBarVendor != null && (activeBarPurchasedItems.isNotEmpty() || activeBarConfirmedPayment != null)) {
+                val isConfirmedPaymentOutOfSync = activeBarConfirmedPayment != null &&
+                    abs(activeBarConfirmedPayment.calculatedTotalDirhams - activeBarCalcTotal) > 0.009
                 val displayedTotalDirhams = if (isConfirmedPaymentOutOfSync) {
-                    currentVendorCalculatedTotalDirhams
+                    activeBarCalcTotal
                 } else {
-                    currentVendorConfirmedPayment?.actualPaidDirhams ?: currentVendorCalculatedTotalDirhams
+                    activeBarConfirmedPayment?.actualPaidDirhams ?: activeBarCalcTotal
                 }
                 val bottomBarShape = RoundedCornerShape(16.dp)
 
@@ -832,12 +919,15 @@ fun AtVendorScreen(
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            if (isConfirmedPaymentOutOfSync && currentVendorConfirmedPayment != null) {
+                            if (isConfirmedPaymentOutOfSync && activeBarConfirmedPayment != null) {
                                 Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(9.dp))
-                                        .clickable { showConfirmVendorPayment = true }
+                                        .clickable {
+                                            onSelectMarketVendor(activeBarVendor.id)
+                                            confirmPaymentVendorId = activeBarVendor.id
+                                        }
                                         .testTag("vendor_payment_drift_warning_banner"),
                                     color = MaterialTheme.colorScheme.secondaryContainer,
                                     shape = RoundedCornerShape(9.dp)
@@ -850,7 +940,7 @@ fun AtVendorScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = "تغير مجموع القفة إلى ${CurrencyFormatter.formatDirhams(currentVendorCalculatedTotalDirhams)} بعد تأكيد (${CurrencyFormatter.formatDirhams(currentVendorConfirmedPayment.actualPaidDirhams)})",
+                                            text = "تغير مجموع القفة إلى ${CurrencyFormatter.formatDirhams(activeBarCalcTotal)} بعد تأكيد (${CurrencyFormatter.formatDirhams(activeBarConfirmedPayment.actualPaidDirhams)})",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                                             fontWeight = FontWeight.Bold,
@@ -893,7 +983,7 @@ fun AtVendorScreen(
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Column {
                                         Text(
-                                            text = "في القفة: ${purchasedItems.size} من ${CurrencyFormatter.formatItemsCount(currentVendorItems.size)}",
+                                            text = "في القفة: ${activeBarPurchasedItems.size} من ${CurrencyFormatter.formatItemsCount(activeBarVendorItems.size)}",
                                             style = MaterialTheme.typography.labelLarge,
                                             color = MaterialTheme.colorScheme.onSurface,
                                             fontWeight = FontWeight.Bold,
@@ -904,16 +994,16 @@ fun AtVendorScreen(
                                         Text(
                                             text = when {
                                                 isConfirmedPaymentOutOfSync -> "تغيرت القفة — حدّث الدفع المؤكد"
-                                                currentVendorConfirmedPayment != null -> {
-                                                    if (currentVendorConfirmedPayment.forgivenDiscountDirhams > 0.0) {
-                                                        "تم تأكيد الدفع (وفّرت ${CurrencyFormatter.formatDirhams(currentVendorConfirmedPayment.forgivenDiscountDirhams)})"
+                                                activeBarConfirmedPayment != null -> {
+                                                    if (activeBarConfirmedPayment.forgivenDiscountDirhams > 0.0) {
+                                                        "تم تأكيد الدفع (وفّرت ${CurrencyFormatter.formatDirhams(activeBarConfirmedPayment.forgivenDiscountDirhams)})"
                                                     } else {
                                                         "تم تأكيد الدفع لهذا البائع"
                                                     }
                                                 }
-                                                waitingItems.isEmpty() -> "تأكد من أخذ جميع أكياسك (${purchasedItems.size})"
-                                                waitingItems.size == 1 -> "بقي غرض واحد لم يُوزن بعد"
-                                                else -> "بقي ${CurrencyFormatter.formatItemsCount(waitingItems.size)} لم تُوزن بعد"
+                                                activeBarWaitingItems.isEmpty() -> "تأكد من أخذ جميع أكياسك (${activeBarPurchasedItems.size})"
+                                                activeBarWaitingItems.size == 1 -> "بقي غرض واحد لم يُوزن بعد"
+                                                else -> "بقي ${CurrencyFormatter.formatItemsCount(activeBarWaitingItems.size)} لم تُوزن بعد"
                                             },
                                             style = MaterialTheme.typography.labelSmall,
                                             color = if (isConfirmedPaymentOutOfSync) {
@@ -968,7 +1058,8 @@ fun AtVendorScreen(
                                 Button(
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        showConfirmVendorPayment = true
+                                        onSelectMarketVendor(activeBarVendor.id)
+                                        confirmPaymentVendorId = activeBarVendor.id
                                     },
                                     modifier = Modifier
                                         .weight(1f)
@@ -978,16 +1069,16 @@ fun AtVendorScreen(
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = when {
                                             isConfirmedPaymentOutOfSync -> MaterialTheme.colorScheme.secondary
-                                            currentVendorConfirmedPayment != null -> MaterialTheme.colorScheme.primaryContainer
+                                            activeBarConfirmedPayment != null -> MaterialTheme.colorScheme.primaryContainer
                                             else -> heroPrimaryContainerColor()
                                         },
                                         contentColor = when {
                                             isConfirmedPaymentOutOfSync -> MaterialTheme.colorScheme.onSecondary
-                                            currentVendorConfirmedPayment != null -> MaterialTheme.colorScheme.onPrimaryContainer
+                                            activeBarConfirmedPayment != null -> MaterialTheme.colorScheme.onPrimaryContainer
                                             else -> heroPrimaryContentColor()
                                         }
                                     ),
-                                    border = if (!isConfirmedPaymentOutOfSync && currentVendorConfirmedPayment == null) {
+                                    border = if (!isConfirmedPaymentOutOfSync && activeBarConfirmedPayment == null) {
                                         heroPrimaryDarkBorder()
                                     } else {
                                         null
@@ -995,7 +1086,7 @@ fun AtVendorScreen(
                                     shape = RoundedCornerShape(10.dp)
                                 ) {
                                     Icon(
-                                        imageVector = if (currentVendorConfirmedPayment != null && !isConfirmedPaymentOutOfSync) {
+                                        imageVector = if (activeBarConfirmedPayment != null && !isConfirmedPaymentOutOfSync) {
                                             Icons.Filled.CheckCircle
                                         } else {
                                             Icons.Outlined.Payments
@@ -1007,7 +1098,7 @@ fun AtVendorScreen(
                                     Text(
                                         text = when {
                                             isConfirmedPaymentOutOfSync -> "تحديث الدفع المؤكد"
-                                            currentVendorConfirmedPayment != null -> "تعديل الدفع المؤكد"
+                                            activeBarConfirmedPayment != null -> "تعديل الدفع المؤكد"
                                             else -> "تأكيد الدفع للبائع"
                                         },
                                         style = MaterialTheme.typography.labelMedium,
@@ -1024,7 +1115,7 @@ fun AtVendorScreen(
                                         .clip(RoundedCornerShape(10.dp))
                                         .clickable {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            onResetVendorPaymentAndBasket(selectedVendor, true)
+                                            onResetVendorPaymentAndBasket(activeBarVendor, true)
                                         }
                                         .testTag("reset_vendor_payment_bar_button"),
                                     color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
@@ -1060,12 +1151,16 @@ fun AtVendorScreen(
     }
 
     val activePricingItem = pricingItem
-    if (activePricingItem != null && selectedVendor != null) {
+    val activePricingVendor = remember(activePricingItem, vendorsWithItems, selectedVendor) {
+        if (activePricingItem == null) null
+        else vendorsWithItems.firstOrNull { it.id == activePricingItem.vendorId } ?: selectedVendor
+    }
+    if (activePricingItem != null && activePricingVendor != null) {
         val normalized = CurrencyFormatter.normalizeArabicName(activePricingItem.name)
         val itemHistory = uiState.priceHistory.filter { it.normalizedName == normalized }
         VendorItemPricingSheet(
             item = activePricingItem,
-            vendorName = selectedVendor.name,
+            vendorName = activePricingVendor.name,
             itemPriceHistory = itemHistory,
             fallbackLastPriceDirhams = activePricingItem.unitPriceDirhams,
             appSettings = uiState.appSettings,
@@ -1091,14 +1186,24 @@ fun AtVendorScreen(
         )
     }
 
-    if (showConfirmVendorPayment && selectedVendor != null) {
+    val confirmPaymentVendor = remember(confirmPaymentVendorId, vendorsWithItems) {
+        confirmPaymentVendorId?.let { id -> vendorsWithItems.firstOrNull { it.id == id } }
+    }
+    if (confirmPaymentVendor != null) {
+        val vPurchased = remember(activeRoundItems, confirmPaymentVendor.id) {
+            activeRoundItems.filter { it.vendorId == confirmPaymentVendor.id && it.isPurchased }
+        }
+        val vCalcTotal = remember(vPurchased) { vPurchased.sumOf { it.totalDirhams } }
+        val vExistingPayment = remember(uiState.vendorPayments, confirmPaymentVendor.id) {
+            uiState.vendorPayments.firstOrNull { it.vendorId == confirmPaymentVendor.id }
+        }
         ConfirmVendorPaymentSheet(
-            vendor = selectedVendor,
-            calculatedItemsTotalDirhams = currentVendorCalculatedTotalDirhams,
-            existingPayment = currentVendorConfirmedPayment,
+            vendor = confirmPaymentVendor,
+            calculatedItemsTotalDirhams = vCalcTotal,
+            existingPayment = vExistingPayment,
             onConfirmPayment = { calcTotal, actualPaid, forgiven, newPending ->
                 onConfirmVendorPayment(
-                    selectedVendor,
+                    confirmPaymentVendor,
                     calcTotal,
                     actualPaid,
                     forgiven,
@@ -1106,19 +1211,22 @@ fun AtVendorScreen(
                 )
             },
             onResetVendorPayment = {
-                onResetVendorPaymentAndBasket(selectedVendor, true)
+                onResetVendorPaymentAndBasket(confirmPaymentVendor, true)
             },
-            onDismiss = { showConfirmVendorPayment = false }
+            onDismiss = { confirmPaymentVendorId = null }
         )
     }
 
-    if (showVendorPendingBalanceSheet && selectedVendor != null) {
+    val pendingBalanceVendor = remember(pendingBalanceVendorId, vendorsWithItems) {
+        pendingBalanceVendorId?.let { id -> vendorsWithItems.firstOrNull { it.id == id } }
+    }
+    if (pendingBalanceVendor != null) {
         VendorPendingBalanceSheet(
-            vendor = selectedVendor,
+            vendor = pendingBalanceVendor,
             onSavePendingBalance = { newPending ->
-                onUpdateVendorPendingBalance(selectedVendor, newPending)
+                onUpdateVendorPendingBalance(pendingBalanceVendor, newPending)
             },
-            onDismiss = { showVendorPendingBalanceSheet = false }
+            onDismiss = { pendingBalanceVendorId = null }
         )
     }
 }

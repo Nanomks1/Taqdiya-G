@@ -1,33 +1,46 @@
 package az.pdr.taqdiya2.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,13 +51,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import az.pdr.taqdiya2.data.local.DictionaryItemEntity
 import az.pdr.taqdiya2.data.local.ShoppingItemEntity
 import az.pdr.taqdiya2.data.local.VendorEntity
+import az.pdr.taqdiya2.ui.theme.LocalIsDarkTheme
+import az.pdr.taqdiya2.ui.theme.ambientCardBorder
+import az.pdr.taqdiya2.ui.theme.heroPrimaryContainerColor
+import az.pdr.taqdiya2.ui.theme.heroPrimaryContentColor
+import az.pdr.taqdiya2.ui.theme.heroPrimaryDarkBorder
 import az.pdr.taqdiya2.util.CurrencyFormatter
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun EditShoppingItemDialog(
     item: ShoppingItemEntity,
@@ -55,6 +75,9 @@ fun EditShoppingItemDialog(
     onDismiss: () -> Unit,
     onSave: (String, String, Long) -> Unit
 ) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val isDark = LocalIsDarkTheme.current
+
     var nameInput by remember { mutableStateOf(item.name) }
     var noteInput by remember { mutableStateOf(item.note) }
     var selectedVendorId by remember { mutableStateOf(item.vendorId) }
@@ -89,55 +112,182 @@ fun EditShoppingItemDialog(
         CurrencyFormatter.getSmartUnitModifiersForItem(nameInput.ifBlank { item.name })
     }
 
-    AlertDialog(
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = MaterialTheme.colorScheme.primary,
+        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = if (isDark) 0.55f else 0.72f),
+        focusedContainerColor = MaterialTheme.colorScheme.surface,
+        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+        focusedLabelColor = MaterialTheme.colorScheme.primary,
+        unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    val hairlineColor = MaterialTheme.colorScheme.outline.copy(alpha = if (isDark) 0.25f else 0.22f)
+
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = "تعديل الغرض والمقدار",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState())
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.background,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        dragHandle = null
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // 1. Clean Single-Line Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "تعديل الغرض",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontWeight = FontWeight.Bold
+                )
+
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f))
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = "إغلاق",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            // 2. Side-by-Side Inputs (Item Name + Note/Quantity with clear borders & short labels)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedTextField(
                     value = nameInput,
                     onValueChange = { nameInput = it },
-                    label = { Text("اسم الغرض") },
+                    label = {
+                        Text(
+                            text = "الغرض",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
                     singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = fieldColors,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .weight(1.1f)
                         .testTag("edit_item_name_input")
                 )
-
-                Spacer(modifier = Modifier.height(8.dp))
 
                 OutlinedTextField(
                     value = noteInput,
                     onValueChange = { noteInput = it },
-                    label = { Text("المقدار أو الملاحظة (مثال: علبة كبيرة، 2 كيلو...)") },
+                    label = {
+                        Text(
+                            text = "المقدار",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    placeholder = {
+                        Text(
+                            text = "اختياري...",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    trailingIcon = if (noteInput.isNotEmpty()) {
+                        {
+                            IconButton(
+                                onClick = { noteInput = "" },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = "مسح المقدار",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    } else null,
                     singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = fieldColors,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .weight(0.9f)
                         .testTag("edit_item_note_input")
                 )
+            }
 
-                Spacer(modifier = Modifier.height(10.dp))
+            // 3. Base Units Section (with "+ خاص" inline in header)
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "المقدار أو الوحدة",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Bold
+                    )
 
-                // 1. Base Units Row
-                Text(
-                    text = "1. اختر الوحدة أو المقدار لـ «${nameInput.ifBlank { item.name }}»:",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Spacer(modifier = Modifier.height(6.dp))
+                    Surface(
+                        modifier = Modifier
+                            .heightIn(min = 30.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .clickable { showAddCustomUnitInput = !showAddCustomUnitInput },
+                        color = if (showAddCustomUnitInput) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
+                        border = BorderStroke(
+                            width = 0.9.dp,
+                            color = if (showAddCustomUnitInput) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+                            }
+                        ),
+                        shape = RoundedCornerShape(9.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Add,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "مقدار خاص",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
 
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -149,20 +299,17 @@ fun EditShoppingItemDialog(
                         val isCustom = customUnitsSet.contains(unitOption)
                         Surface(
                             modifier = Modifier
-                                .heightIn(min = 36.dp)
+                                .heightIn(min = 34.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable {
                                     noteInput = CurrencyFormatter.applySmartBaseUnit(noteInput, unitOption)
                                 },
                             color = if (isSelected) {
-                                MaterialTheme.colorScheme.secondary
+                                heroPrimaryContainerColor()
                             } else {
-                                MaterialTheme.colorScheme.surfaceVariant
+                                MaterialTheme.colorScheme.surface
                             },
-                            border = BorderStroke(
-                                1.dp,
-                                if (isSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline
-                            ),
+                            border = if (isSelected) heroPrimaryDarkBorder() else ambientCardBorder(),
                             shape = RoundedCornerShape(10.dp)
                         ) {
                             Row(
@@ -174,9 +321,9 @@ fun EditShoppingItemDialog(
                                     text = unitOption,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = if (isSelected) {
-                                        MaterialTheme.colorScheme.onSecondary
+                                        heroPrimaryContentColor()
                                     } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                        MaterialTheme.colorScheme.onSurface
                                     },
                                     fontWeight = FontWeight.Bold
                                 )
@@ -185,12 +332,12 @@ fun EditShoppingItemDialog(
                                         imageVector = Icons.Outlined.Close,
                                         contentDescription = "حذف المقدار الخاص",
                                         tint = if (isSelected) {
-                                            MaterialTheme.colorScheme.onSecondary
+                                            heroPrimaryContentColor()
                                         } else {
                                             MaterialTheme.colorScheme.error
                                         },
                                         modifier = Modifier
-                                            .size(16.dp)
+                                            .size(15.dp)
                                             .clickable {
                                                 onRemoveCustomUnit(nameInput.ifBlank { item.name }, unitOption)
                                             }
@@ -199,147 +346,171 @@ fun EditShoppingItemDialog(
                             }
                         }
                     }
-
-                    Surface(
-                        modifier = Modifier
-                            .heightIn(min = 36.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable {
-                                showAddCustomUnitInput = !showAddCustomUnitInput
-                            },
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Add,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Text(
-                                text = "مقدار خاص",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
                 }
 
-                // 2. Composable Size & Count Modifiers (صغيرة / متوسطة / كبيرة / ×2 / ×3 ...)
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Text(
-                    text = "2. حدد الحجم أو العدد (يُدمج تلقائياً مع الوحدة، مثل: علبة + كبيرة):",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.tertiary,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    val defaultContainer = smartUnits.firstOrNull() ?: "علبة"
-                    smartModifiers.forEach { modChip ->
-                        val isModActive = CurrencyFormatter.isNoteModifierActive(noteInput, modChip)
-                        Surface(
-                            modifier = Modifier
-                                .heightIn(min = 34.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable {
-                                    noteInput = CurrencyFormatter.applySmartNoteModifier(
-                                        currentNote = noteInput,
-                                        modifierChip = modChip,
-                                        defaultContainerIfEmpty = defaultContainer
-                                    )
-                                },
-                            color = if (isModActive) {
-                                MaterialTheme.colorScheme.tertiary
-                            } else {
-                                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f)
-                            },
-                            border = BorderStroke(
-                                1.dp,
-                                if (isModActive) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline
-                            ),
-                            shape = RoundedCornerShape(10.dp)
+                if (showAddCustomUnitInput) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        border = ambientCardBorder(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                val tabChoices = listOf(
+                                    "COUNT" to "بالعدد / العلبة",
+                                    "WEIGHT" to "بالوزن",
+                                    "FIXED" to "مبلغ مقطوع"
+                                )
+                                tabChoices.forEach { (tabKey, tabLabel) ->
+                                    val isTabSelected = customUnitTargetTab == tabKey
+                                    Surface(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { customUnitTargetTab = tabKey },
+                                        color = if (isTabSelected) {
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                                        },
+                                        border = BorderStroke(
+                                            width = if (isTabSelected) 1.2.dp else 0.8.dp,
+                                            color = if (isTabSelected) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                                            }
+                                        ),
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = tabLabel,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (isTabSelected) {
+                                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = modChip,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (isModActive) {
-                                        MaterialTheme.colorScheme.onTertiary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
+                                OutlinedTextField(
+                                    value = customUnitText,
+                                    onValueChange = { customUnitText = it },
+                                    placeholder = {
+                                        Text(
+                                            text = "مثال: قرعة، باكية...",
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     },
-                                    fontWeight = FontWeight.Bold
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = fieldColors,
+                                    modifier = Modifier.weight(1f)
                                 )
+                                Button(
+                                    onClick = {
+                                        val cleanUnit = customUnitText.trim()
+                                        val targetName = nameInput.trim().ifEmpty { item.name }
+                                        if (cleanUnit.isNotEmpty()) {
+                                            onAddCustomUnit(targetName, selectedVendorId, cleanUnit, customUnitTargetTab)
+                                            noteInput = cleanUnit
+                                            customUnitText = ""
+                                            showAddCustomUnitInput = false
+                                        }
+                                    },
+                                    enabled = customUnitText.trim().isNotEmpty(),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.height(48.dp)
+                                ) {
+                                    Text("إضافة", fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
                 }
+            }
 
-                if (showAddCustomUnitInput) {
-                    Spacer(modifier = Modifier.height(8.dp))
+            // 4. Size & Count Modifiers (Single clean scrollable row — no orphan chips)
+            if (smartModifiers.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "ربط هذا المقدار في حاسبة الثمن بـ:",
-                        style = MaterialTheme.typography.labelSmall,
+                        text = "الحجم والعدد",
+                        style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.Bold
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+
+                    val defaultContainer = smartUnits.firstOrNull() ?: "علبة"
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val tabChoices = listOf(
-                            "COUNT" to "3. بالعدد / العلبة",
-                            "WEIGHT" to "1. بالوزن",
-                            "FIXED" to "2. مبلغ مقطوع"
-                        )
-                        tabChoices.forEach { (tabKey, tabLabel) ->
-                            val isTabSelected = customUnitTargetTab == tabKey
+                        smartModifiers.forEach { modChip ->
+                            val isModActive = CurrencyFormatter.isNoteModifierActive(noteInput, modChip)
                             Surface(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { customUnitTargetTab = tabKey },
-                                color = if (isTabSelected) {
-                                    MaterialTheme.colorScheme.secondaryContainer
+                                    .heightIn(min = 32.dp)
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .clickable {
+                                        noteInput = CurrencyFormatter.applySmartNoteModifier(
+                                            currentNote = noteInput,
+                                            modifierChip = modChip,
+                                            defaultContainerIfEmpty = defaultContainer
+                                        )
+                                    },
+                                color = if (isModActive) {
+                                    MaterialTheme.colorScheme.primaryContainer
                                 } else {
-                                    MaterialTheme.colorScheme.surfaceVariant
+                                    MaterialTheme.colorScheme.surface
                                 },
                                 border = BorderStroke(
-                                    width = if (isTabSelected) 1.5.dp else 1.dp,
-                                    color = if (isTabSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline
+                                    width = if (isModActive) 1.3.dp else 0.9.dp,
+                                    color = if (isModActive) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+                                    }
                                 ),
-                                shape = RoundedCornerShape(8.dp)
+                                shape = RoundedCornerShape(9.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = tabLabel,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (isTabSelected) {
-                                            MaterialTheme.colorScheme.onSecondaryContainer
+                                        text = modChip,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (isModActive) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
                                         } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                            MaterialTheme.colorScheme.onSurface
                                         },
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
@@ -349,49 +520,19 @@ fun EditShoppingItemDialog(
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        OutlinedTextField(
-                            value = customUnitText,
-                            onValueChange = { customUnitText = it },
-                            placeholder = { Text("مقدار جديد (مثال: قرعة، باكية...)") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f)
-                        )
-                        Button(
-                            onClick = {
-                                val cleanUnit = customUnitText.trim()
-                                val targetName = nameInput.trim().ifEmpty { item.name }
-                                if (cleanUnit.isNotEmpty()) {
-                                    onAddCustomUnit(targetName, selectedVendorId, cleanUnit, customUnitTargetTab)
-                                    noteInput = cleanUnit
-                                    customUnitText = ""
-                                    showAddCustomUnitInput = false
-                                }
-                            },
-                            enabled = customUnitText.trim().isNotEmpty(),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text("إضافة")
-                        }
-                    }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(10.dp))
+            HorizontalDivider(color = hairlineColor, thickness = 0.6.dp)
 
+            // 5. Vendor Section (Always clearly visible above Save/Cancel!)
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text(
-                    text = "3. البائع المخصص لهذه السلعة (اضغط لنقل الغرض لبائع آخر):",
-                    style = MaterialTheme.typography.labelMedium,
+                    text = "البائع",
+                    style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Bold
                 )
-
-                Spacer(modifier = Modifier.height(6.dp))
 
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -407,19 +548,16 @@ fun EditShoppingItemDialog(
                         )
                         Surface(
                             modifier = Modifier
-                                .heightIn(min = 36.dp)
+                                .heightIn(min = 34.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable { selectedVendorId = vendor.id }
                                 .testTag("edit_item_vendor_chip_${vendor.id}"),
                             color = if (isVendorSelected) {
-                                MaterialTheme.colorScheme.primary
+                                heroPrimaryContainerColor()
                             } else {
-                                MaterialTheme.colorScheme.surfaceVariant
+                                MaterialTheme.colorScheme.surface
                             },
-                            border = BorderStroke(
-                                width = if (isVendorSelected) 1.5.dp else 1.dp,
-                                color = if (isVendorSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                            ),
+                            border = if (isVendorSelected) heroPrimaryDarkBorder() else ambientCardBorder(),
                             shape = RoundedCornerShape(10.dp)
                         ) {
                             Row(
@@ -431,11 +569,11 @@ fun EditShoppingItemDialog(
                                     imageVector = VendorIconMapper.getIcon(vendor.iconKey, vendor.name),
                                     contentDescription = null,
                                     tint = if (isVendorSelected) {
-                                        MaterialTheme.colorScheme.onPrimary
+                                        heroPrimaryContentColor()
                                     } else {
-                                        MaterialTheme.colorScheme.primary
+                                        MaterialTheme.colorScheme.onSurfaceVariant
                                     },
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(15.dp)
                                 )
                                 Text(
                                     text = if (isLinkedInDict && !isVendorSelected) {
@@ -445,36 +583,84 @@ fun EditShoppingItemDialog(
                                     },
                                     style = MaterialTheme.typography.labelMedium,
                                     color = if (isVendorSelected) {
-                                        MaterialTheme.colorScheme.onPrimary
+                                        heroPrimaryContentColor()
                                     } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                        MaterialTheme.colorScheme.onSurface
                                     },
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val clean = nameInput.trim()
-                    if (clean.isNotEmpty()) {
-                        onSave(clean, noteInput.trim(), selectedVendorId)
-                        onDismiss()
-                    }
-                },
-                modifier = Modifier.testTag("confirm_edit_item_button")
+
+            // 6. Primary Save & Cancel Actions
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("حفظ التعديل")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("إلغاء")
+                Button(
+                    onClick = {
+                        val clean = nameInput.trim()
+                        if (clean.isNotEmpty()) {
+                            onSave(clean, noteInput.trim(), selectedVendorId)
+                            onDismiss()
+                        }
+                    },
+                    enabled = nameInput.trim().isNotEmpty(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = heroPrimaryContainerColor(),
+                        contentColor = heroPrimaryContentColor()
+                    ),
+                    border = heroPrimaryDarkBorder(),
+                    shape = RoundedCornerShape(13.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 46.dp)
+                        .testTag("confirm_edit_item_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "حفظ التعديل",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .heightIn(min = 46.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .clickable(onClick = onDismiss),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = ambientCardBorder(),
+                    shape = RoundedCornerShape(13.dp)
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "إلغاء",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
-    )
+    }
 }
