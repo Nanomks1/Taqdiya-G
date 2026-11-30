@@ -65,9 +65,9 @@ fun TopPocketBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 14.dp, vertical = 5.dp)
+                .padding(horizontal = 14.dp, vertical = 4.dp)
         ) {
-            // Row 1: Compact App Title + Soft Item Count Badge + Floating Action Pills
+            // Row 1: Compact App Title + Item Count Badge + Compact Action Pills
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -76,7 +76,7 @@ fun TopPocketBar(
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
                         text = "التقدية",
@@ -89,18 +89,18 @@ fun TopPocketBar(
                     )
 
                     Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f),
-                        shape = RoundedCornerShape(9.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.78f),
+                        shape = RoundedCornerShape(8.dp),
                         modifier = Modifier.testTag("top_bar_missing_count_badge")
                     ) {
                         Text(
                             text = CurrencyFormatter.formatItemsCount(totalMissingItemsCount),
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             softWrap = false,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                         )
                     }
                 }
@@ -111,11 +111,11 @@ fun TopPocketBar(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val pillShape = RoundedCornerShape(10.dp)
+                    val pillShape = RoundedCornerShape(9.dp)
                     Surface(
                         modifier = Modifier
-                            .heightIn(min = 32.dp)
-                            .ambientCardShadow(shape = pillShape, elevation = 2.dp)
+                            .heightIn(min = 30.dp)
+                            .ambientCardShadow(shape = pillShape, elevation = 1.dp)
                             .clip(pillShape)
                             .clickable(onClick = onShareListClick)
                             .testTag("share_list_button"),
@@ -136,9 +136,9 @@ fun TopPocketBar(
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = "واتساب",
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -147,8 +147,8 @@ fun TopPocketBar(
 
                     Surface(
                         modifier = Modifier
-                            .heightIn(min = 32.dp)
-                            .ambientCardShadow(shape = pillShape, elevation = 2.dp)
+                            .heightIn(min = 30.dp)
+                            .ambientCardShadow(shape = pillShape, elevation = 1.dp)
                             .clip(pillShape)
                             .clickable(onClick = onOpenToolsSheetClick)
                             .testTag("open_tools_button"),
@@ -169,9 +169,9 @@ fun TopPocketBar(
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = "الأدوات",
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -180,8 +180,8 @@ fun TopPocketBar(
 
                     Surface(
                         modifier = Modifier
-                            .size(32.dp)
-                            .ambientCardShadow(shape = pillShape, elevation = 2.dp)
+                            .size(30.dp)
+                            .ambientCardShadow(shape = pillShape, elevation = 1.dp)
                             .clip(pillShape)
                             .clickable(onClick = onOpenSettingsClick)
                             .testTag("open_settings_button"),
@@ -194,23 +194,25 @@ fun TopPocketBar(
                                 imageVector = Icons.Outlined.Settings,
                                 contentDescription = "الإعدادات والخصوصية",
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(5.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
-            // Prominent Pocket Hero Card ("الباقي في الجيب الآن") with slim vertical height
-            val heroShape = RoundedCornerShape(15.dp)
+            // Slim Pocket Hero Strip ("الباقي في الجيب الآن")
+            val heroShape = RoundedCornerShape(13.dp)
             val heroContainer = heroPrimaryContainerColor()
             val heroContent = heroPrimaryContentColor()
+            val isPocketUnset = initialPocketDirhams <= 0.0 && totalActualSpentDirhams <= 0.0
+
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .ambientCardShadow(shape = heroShape, elevation = 5.dp)
+                    .ambientCardShadow(shape = heroShape, elevation = 4.dp)
                     .clip(heroShape)
                     .clickable(onClick = onEditBudgetClick)
                     .testTag("edit_pocket_budget_button"),
@@ -221,19 +223,19 @@ fun TopPocketBar(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Right side: Duotone Wallet Container + Label + Dirham & Rial amounts
+                    // Right side (RTL start): Compact Wallet Icon + Label + Dirham & Rial amounts
                     Row(
                         modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .size(30.dp)
+                                .clip(RoundedCornerShape(9.dp))
                                 .background(heroContent.copy(alpha = 0.16f)),
                             contentAlignment = Alignment.Center
                         ) {
@@ -241,85 +243,57 @@ fun TopPocketBar(
                                 imageVector = Icons.Outlined.AccountBalanceWallet,
                                 contentDescription = "ميزانية الجيب",
                                 tint = heroContent,
-                                modifier = Modifier.size(19.dp)
+                                modifier = Modifier.size(17.dp)
                             )
                         }
 
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
 
-                        val isPocketUnset = initialPocketDirhams <= 0.0 && totalActualSpentDirhams <= 0.0
-
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                             Text(
                                 text = when {
                                     privacyMaskAmounts -> "الباقي في الجيب (مخفي)"
-                                    isPocketUnset -> "لم تحدد مبلغ الجيب بعد"
+                                    isPocketUnset -> "مبلغ الجيب"
                                     else -> "الباقي في الجيب الآن"
                                 },
-                                style = MaterialTheme.typography.labelMedium,
-                                color = heroContent.copy(alpha = 0.94f),
-                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = heroContent.copy(alpha = 0.90f),
+                                fontWeight = FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
 
-                            if (isPocketUnset && !privacyMaskAmounts) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(
-                                        text = "0 درهم",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = heroContent,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = if (isPocketUnset && !privacyMaskAmounts) {
+                                        "0 درهم"
+                                    } else {
+                                        CurrencyFormatter.formatPocketDirhams(remainingPocketDirhams)
+                                    },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = heroContent,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+
+                                if (showRial && (!isPocketUnset || privacyMaskAmounts)) {
                                     Surface(
-                                        color = MaterialTheme.colorScheme.secondary,
-                                        shape = RoundedCornerShape(8.dp)
+                                        color = heroContent.copy(alpha = 0.18f),
+                                        shape = RoundedCornerShape(7.dp)
                                     ) {
                                         Text(
-                                            text = "حدد المبلغ",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSecondary,
-                                            fontWeight = FontWeight.Bold,
+                                            text = CurrencyFormatter.formatPocketRials(remainingPocketDirhams),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = heroContent,
+                                            fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             softWrap = false,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                                         )
-                                    }
-                                }
-                            } else {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(
-                                        text = CurrencyFormatter.formatPocketDirhams(remainingPocketDirhams),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = heroContent,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-
-                                    if (showRial) {
-                                        Surface(
-                                            color = heroContent.copy(alpha = 0.18f),
-                                            shape = RoundedCornerShape(8.dp)
-                                        ) {
-                                            Text(
-                                                text = CurrencyFormatter.formatPocketRials(remainingPocketDirhams),
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = heroContent,
-                                                fontWeight = FontWeight.SemiBold,
-                                                maxLines = 1,
-                                                softWrap = false,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                            )
-                                        }
                                     }
                                 }
                             }
@@ -328,15 +302,15 @@ fun TopPocketBar(
 
                     Spacer(modifier = Modifier.width(6.dp))
 
-                    // Left side: Privacy Eye & Edit Budget Buttons
+                    // Left side (RTL end): Privacy Eye + Set/Edit Budget Action
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .size(30.dp)
+                                .clip(RoundedCornerShape(9.dp))
                                 .background(
                                     if (privacyMaskAmounts) {
                                         MaterialTheme.colorScheme.secondary
@@ -356,28 +330,48 @@ fun TopPocketBar(
                                 } else {
                                     heroContent
                                 },
-                                modifier = Modifier.size(17.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                         }
 
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(heroContent.copy(alpha = 0.16f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Edit,
-                                contentDescription = "تعديل ميزانية الجيب",
-                                tint = heroContent,
-                                modifier = Modifier.size(16.dp)
-                            )
+                        if (isPocketUnset && !privacyMaskAmounts) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.secondary,
+                                shape = RoundedCornerShape(9.dp)
+                            ) {
+                                Text(
+                                    text = "حدد المبلغ",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSecondary,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
+                                )
+                            }
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(heroContent.copy(alpha = 0.16f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Edit,
+                                    contentDescription = "تعديل ميزانية الجيب",
+                                    tint = heroContent,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
         }
     }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+    HorizontalDivider(
+        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f),
+        thickness = 0.6.dp
+    )
 }

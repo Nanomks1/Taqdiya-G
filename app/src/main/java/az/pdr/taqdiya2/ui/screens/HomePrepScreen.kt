@@ -31,8 +31,6 @@ import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.QueryStats
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Storefront
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,7 +57,7 @@ import az.pdr.taqdiya2.data.local.DictionaryItemEntity
 import az.pdr.taqdiya2.data.local.ShoppingItemEntity
 import az.pdr.taqdiya2.data.local.VendorEntity
 import az.pdr.taqdiya2.ui.components.CalmOutlinedActionButton
-import az.pdr.taqdiya2.ui.components.CleanShoppingItemHeaderRow
+import az.pdr.taqdiya2.ui.components.CompactPrepItemRow
 import az.pdr.taqdiya2.ui.components.VendorIconMapper
 import az.pdr.taqdiya2.ui.theme.ambientCardBorder
 import az.pdr.taqdiya2.ui.theme.ambientCardShadow
@@ -105,162 +103,156 @@ fun HomePrepScreen(
         uiState.dictionaryItems.take(12)
     }
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Main Scrollable Content (Clean, Uncluttered, Floating Ambient Cards)
         LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 84.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // 1. Tactile Vendor Bento Tiles Strip
-            item(key = "vendor_bento_strip") {
+            // 1. Single Compact Action Strip (البائعون، القاموس، الأثمنة + بحث أيقوني)
+            item(key = "prep_compact_action_strip") {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "البائعون:",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                        val pillShape = RoundedCornerShape(10.dp)
 
-                        Spacer(modifier = Modifier.width(6.dp))
-
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Surface(
+                            modifier = Modifier
+                                .heightIn(min = 34.dp)
+                                .clip(pillShape)
+                                .clickable(onClick = onOpenVendorsClick)
+                                .testTag("card_open_vendors_button"),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = ambientCardBorder(),
+                            shape = pillShape
                         ) {
-                            val pillShape = RoundedCornerShape(10.dp)
-                            Surface(
-                                modifier = Modifier
-                                    .heightIn(min = 34.dp)
-                                    .clip(pillShape)
-                                    .clickable { showSearchBar = !showSearchBar },
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                                shape = pillShape
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Search,
-                                        contentDescription = "بحث",
-                                        modifier = Modifier.size(16.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Outlined.Storefront,
+                                    contentDescription = "إدارة البائعين",
+                                    modifier = Modifier.size(15.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = "البائعون",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                             }
+                        }
 
-                            Surface(
-                                modifier = Modifier
-                                    .heightIn(min = 34.dp)
-                                    .clip(pillShape)
-                                    .clickable(onClick = onOpenPriceTrackerClick)
-                                    .testTag("card_open_price_tracker_button"),
-                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f),
-                                shape = pillShape
+                        Surface(
+                            modifier = Modifier
+                                .heightIn(min = 34.dp)
+                                .clip(pillShape)
+                                .clickable(onClick = onOpenDictionaryClick)
+                                .testTag("card_open_dictionary_button"),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = ambientCardBorder(),
+                            shape = pillShape
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.QueryStats,
-                                        contentDescription = "كناش الأثمنة",
-                                        modifier = Modifier.size(15.dp),
-                                        tint = MaterialTheme.colorScheme.onSecondaryContainer
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = "الأثمنة",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Outlined.MenuBook,
+                                    contentDescription = "القاموس",
+                                    modifier = Modifier.size(15.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = "القاموس",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                             }
+                        }
 
-                            Surface(
-                                modifier = Modifier
-                                    .heightIn(min = 34.dp)
-                                    .clip(pillShape)
-                                    .clickable(onClick = onOpenDictionaryClick)
-                                    .testTag("card_open_dictionary_button"),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                                shape = pillShape
+                        Surface(
+                            modifier = Modifier
+                                .heightIn(min = 34.dp)
+                                .clip(pillShape)
+                                .clickable(onClick = onOpenPriceTrackerClick)
+                                .testTag("card_open_price_tracker_button"),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
+                            shape = pillShape
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.MenuBook,
-                                        contentDescription = "القاموس",
-                                        modifier = Modifier.size(15.dp),
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = "القاموس",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Outlined.QueryStats,
+                                    contentDescription = "كناش الأثمنة",
+                                    modifier = Modifier.size(15.dp),
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = "الأثمنة",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                             }
+                        }
 
-                            Surface(
-                                modifier = Modifier
-                                    .heightIn(min = 34.dp)
-                                    .clip(pillShape)
-                                    .clickable(onClick = onOpenVendorsClick)
-                                    .testTag("card_open_vendors_button"),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                                shape = pillShape
+                        Surface(
+                            modifier = Modifier
+                                .heightIn(min = 34.dp)
+                                .clip(pillShape)
+                                .clickable { showSearchBar = !showSearchBar },
+                            color = if (showSearchBar || uiState.searchQuery.isNotBlank()) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surface
+                            },
+                            border = ambientCardBorder(),
+                            shape = pillShape
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Storefront,
-                                        contentDescription = "إدارة البائعين",
-                                        modifier = Modifier.size(15.dp),
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = "البائعون",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Outlined.Search,
+                                    contentDescription = "بحث في النواقص",
+                                    modifier = Modifier.size(16.dp),
+                                    tint = if (showSearchBar || uiState.searchQuery.isNotBlank()) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
                             }
                         }
                     }
 
                     if (showSearchBar || uiState.searchQuery.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         OutlinedTextField(
                             value = uiState.searchQuery,
                             onValueChange = onSearchQueryChanged,
@@ -276,111 +268,23 @@ fun HomePrepScreen(
                                 }
                             },
                             singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(13.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("shopping_list_search_input")
                         )
                     }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Single-Line Flexible-Width Horizontal Vendor Cards
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        uiState.vendors.forEach { vendor ->
-                            val count = uiState.shoppingItems.count { it.vendorId == vendor.id && !it.isDeleted }
-                            val hasItems = count > 0
-                            val bentoShape = RoundedCornerShape(14.dp)
-                            Surface(
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .ambientCardShadow(
-                                        shape = bentoShape,
-                                        elevation = if (hasItems) 5.dp else 3.dp
-                                    )
-                                    .clip(bentoShape)
-                                    .clickable {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        onOpenQuickPadForVendor(vendor.id)
-                                    }
-                                    .testTag("bento_vendor_${vendor.id}"),
-                                color = MaterialTheme.colorScheme.surface,
-                                border = ambientCardBorder(),
-                                shape = bentoShape
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(32.dp)
-                                            .clip(RoundedCornerShape(9.dp))
-                                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.11f)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = VendorIconMapper.getIcon(vendor.iconKey, vendor.name),
-                                            contentDescription = vendor.name,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-
-                                    Text(
-                                        text = vendor.name,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-
-                                    Surface(
-                                        color = if (hasItems) {
-                                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f)
-                                        } else {
-                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-                                        },
-                                        shape = RoundedCornerShape(8.dp)
-                                    ) {
-                                        Text(
-                                            text = if (hasItems) CurrencyFormatter.formatItemsCount(count) else "+ أضف",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = if (hasItems) {
-                                                MaterialTheme.colorScheme.onSecondaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
             }
 
-            // 2. If List is Empty: Show Instant 1-Tap Tactile Grid right on the screen!
+            // 2. Empty State: Instant 1-Tap Tactile Grid
             if (activeItems.isEmpty()) {
                 item(key = "instant_starter_grid") {
-                    val starterShape = RoundedCornerShape(22.dp)
+                    val starterShape = RoundedCornerShape(18.dp)
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .ambientCardShadow(shape = starterShape, elevation = 6.dp),
+                            .ambientCardShadow(shape = starterShape, elevation = 5.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = ambientCardBorder(),
                         shape = starterShape
@@ -388,50 +292,50 @@ fun HomePrepScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(18.dp)
+                                .padding(14.dp)
                         ) {
                             Text(
                                 text = "كناش النواقص جاهز — اضغط على أي غرض لإضافته فوراً:",
-                                style = MaterialTheme.typography.titleLarge,
+                                style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Bold
                             )
-                            Spacer(modifier = Modifier.height(4.dp))
+                            Spacer(modifier = Modifier.height(3.dp))
                             Text(
-                                text = "بلمسة إبهام واحدة يتوزع كل غرض تلقائياً على البائع المخصص له بدون كتابة:",
-                                style = MaterialTheme.typography.bodyMedium,
+                                text = "بلمسة واحدة يتوزع كل غرض تلقائياً على البائع المخصص له:",
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
 
-                            Spacer(modifier = Modifier.height(14.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
 
                             FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                                 maxItemsInEachRow = 3
                             ) {
                                 starterFrequentItems.forEach { dictItem ->
                                     Surface(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .heightIn(min = 56.dp)
-                                            .clip(RoundedCornerShape(14.dp))
+                                            .heightIn(min = 48.dp)
+                                            .clip(RoundedCornerShape(12.dp))
                                             .clickable {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                 onQuickAddDictionaryItem(dictItem)
                                             }
                                             .testTag("quick_chip_${dictItem.id}"),
                                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                                        shape = RoundedCornerShape(14.dp)
+                                        shape = RoundedCornerShape(12.dp)
                                     ) {
                                         Box(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
                                                 text = "+ ${dictItem.name}",
-                                                style = MaterialTheme.typography.titleSmall,
+                                                style = MaterialTheme.typography.labelLarge,
                                                 color = MaterialTheme.colorScheme.onSurface,
                                                 fontWeight = FontWeight.Bold,
                                                 maxLines = 2,
@@ -445,11 +349,11 @@ fun HomePrepScreen(
                     }
                 }
             } else {
-                // 3. Oversized Vendor Ledger Cards
+                // 3. Compact High-Density Vendor Ledger Cards
                 val vendorsToShow = uiState.vendors.filter { groupedByVendor.containsKey(it.id) }
                 items(vendorsToShow, key = { "vendor_group_${it.id}" }) { vendor ->
                     val vendorItems = groupedByVendor[vendor.id].orEmpty()
-                    OversizedVendorCard(
+                    CompactVendorPrepCard(
                         vendor = vendor,
                         items = vendorItems,
                         animateChanges = uiState.appSettings.animationMode != "OFF",
@@ -461,55 +365,50 @@ fun HomePrepScreen(
             }
         }
 
-        // Pinned Bottom Thumb-Zone Action Bar (Compact height to maximize list area)
+        // Sleek Floating Pill FAB ("+ إضافة سريعة") in bottom-end (bottom-left in RTL)
+        val fabShape = RoundedCornerShape(16.dp)
         Surface(
-            color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 6.dp,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-            ) {
-                Button(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onOpenQuickPadForVendor(uiState.selectedVendorIdForInput)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 44.dp)
-                        .testTag("open_quick_pad_main_button"),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = heroPrimaryContainerColor(),
-                        contentColor = heroPrimaryContentColor()
-                    ),
-                    border = heroPrimaryDarkBorder(),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.GridView,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "لوحة الإضافة السريعة باللمس (+)",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .heightIn(min = 48.dp)
+                .ambientCardShadow(shape = fabShape, elevation = 8.dp)
+                .clip(fabShape)
+                .clickable {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onOpenQuickPadForVendor(uiState.selectedVendorIdForInput)
                 }
+                .testTag("open_quick_pad_main_button"),
+            color = heroPrimaryContainerColor(),
+            border = heroPrimaryDarkBorder(),
+            shape = fabShape
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.GridView,
+                    contentDescription = "لوحة الإضافة السريعة",
+                    tint = heroPrimaryContentColor(),
+                    modifier = Modifier.size(19.dp)
+                )
+                Text(
+                    text = "+ إضافة سريعة",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = heroPrimaryContentColor(),
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
         }
     }
 }
 
 @Composable
-private fun OversizedVendorCard(
+private fun CompactVendorPrepCard(
     vendor: VendorEntity,
     items: List<ShoppingItemEntity>,
     animateChanges: Boolean = true,
@@ -517,11 +416,11 @@ private fun OversizedVendorCard(
     onEditItem: (ShoppingItemEntity) -> Unit,
     onDeleteItem: (ShoppingItemEntity) -> Unit
 ) {
-    val cardShape = RoundedCornerShape(22.dp)
+    val cardShape = RoundedCornerShape(18.dp)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .ambientCardShadow(shape = cardShape, elevation = 6.dp)
+            .ambientCardShadow(shape = cardShape, elevation = 4.dp)
             .then(
                 if (animateChanges) {
                     Modifier.animateContentSize()
@@ -537,9 +436,9 @@ private fun OversizedVendorCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {
-            // Calm Vendor Header (neutral store badge + muted title + outlined '+ أضف' with primary '+')
+            // Single-Line Compact Vendor Header (Icon + Name + Count + '+ أضف')
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -551,60 +450,67 @@ private fun OversizedVendorCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(11.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)),
+                            .size(30.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = VendorIconMapper.getIcon(vendor.iconKey, vendor.name),
                             contentDescription = vendor.name,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(21.dp)
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(17.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = vendor.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f),
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = CurrencyFormatter.formatRegisteredItemsCount(items.size),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Medium
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = vendor.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Text(
+                                text = "(${items.size})",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                         if (kotlin.math.abs(vendor.pendingBalanceDirhams) > 0.009) {
                             val isVendorOwingMe = vendor.pendingBalanceDirhams > 0.0
                             val absPending = kotlin.math.abs(vendor.pendingBalanceDirhams)
-                            Spacer(modifier = Modifier.height(2.dp))
                             Surface(
                                 color = if (isVendorOwingMe) {
                                     MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.75f)
                                 } else {
                                     MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.75f)
                                 },
-                                shape = RoundedCornerShape(8.dp)
+                                shape = RoundedCornerShape(6.dp)
                             ) {
                                 Text(
                                     text = if (isVendorOwingMe) {
-                                        "بقا ليا عندو: ${az.pdr.taqdiya2.util.CurrencyFormatter.formatDirhams(absPending)}"
+                                        "بقا ليا عندو: ${CurrencyFormatter.formatDirhams(absPending)}"
                                     } else {
-                                        "بقا ليه عندي: ${az.pdr.taqdiya2.util.CurrencyFormatter.formatDirhams(absPending)}"
+                                        "بقا ليه عندي: ${CurrencyFormatter.formatDirhams(absPending)}"
                                     },
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = if (isVendorOwingMe) {
                                         MaterialTheme.colorScheme.onTertiaryContainer
                                     } else {
                                         MaterialTheme.colorScheme.onErrorContainer
                                     },
                                     fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                                 )
                             }
                         }
@@ -613,31 +519,33 @@ private fun OversizedVendorCard(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                // Direct "+ أضف" outlined button (only '+' icon is primary-colored)
                 CalmOutlinedActionButton(
                     text = "أضف",
                     icon = Icons.Outlined.Add,
                     iconContentDescription = "إضافة",
+                    minHeight = 32.dp,
+                    horizontalPadding = 10.dp,
+                    verticalPadding = 5.dp,
                     onClick = onOpenQuickPadForVendor,
                     modifier = Modifier.testTag("vendor_card_add_${vendor.id}")
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             HorizontalDivider(
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
-                thickness = 0.8.dp
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.32f),
+                thickness = 0.7.dp
             )
 
-            // Ultra-Clean Item Rows (Hollow Ring Dot + Primary Bold Item Name + Plain Note | Calm Edit & Delete Icons)
+            // High-Density Item Rows with Compact Edit & Delete Icons
             items.forEachIndexed { index, item ->
                 if (index > 0) {
                     HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
-                        thickness = 0.8.dp
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f),
+                        thickness = 0.6.dp
                     )
                 }
-                CleanShoppingItemHeaderRow(
+                CompactPrepItemRow(
                     itemName = item.name,
                     itemNote = item.note,
                     onEditClick = { onEditItem(item) },
@@ -648,7 +556,7 @@ private fun OversizedVendorCard(
                     deleteTestTag = "delete_item_${item.id}",
                     modifier = Modifier
                         .clickable { onEditItem(item) }
-                        .padding(vertical = 8.dp)
+                        .padding(vertical = 2.dp)
                 )
             }
         }

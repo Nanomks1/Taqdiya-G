@@ -301,3 +301,115 @@ fun CleanShoppingItemHeaderRow(
         }
     }
 }
+
+/**
+ * High-density item row for HomePrepScreen inspired by previews (C) & (D):
+ * Right (RTL start): Hollow primary ring (○) + high-contrast item name + soft note pill.
+ * Left (RTL end): Compact Edit & Delete icon buttons side-by-side for fast 1-tap access.
+ */
+@Composable
+fun CompactPrepItemRow(
+    itemName: String,
+    itemNote: String,
+    onEditClick: () -> Unit,
+    onDeleteClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    editContentDescription: String = "تعديل الغرض",
+    deleteContentDescription: String = "إزالة من القائمة",
+    editTestTag: String? = null,
+    deleteTestTag: String? = null
+) {
+    val isDark = LocalIsDarkTheme.current
+    val mutedIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 42.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Right (RTL start): Ring + Item Name + Soft Note Pill
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .border(
+                        width = 1.8.dp,
+                        color = MaterialTheme.colorScheme.primary,
+                        shape = CircleShape
+                    )
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = itemName,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            if (itemNote.isNotBlank()) {
+                Spacer(modifier = Modifier.width(6.dp))
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(
+                        alpha = if (isDark) 0.55f else 0.72f
+                    ),
+                    shape = RoundedCornerShape(7.dp)
+                ) {
+                    Text(
+                        text = itemNote,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .widthIn(max = 108.dp)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.width(4.dp))
+
+        // Left (RTL end): Compact Edit & Delete Icon Buttons
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(0.dp)
+        ) {
+            IconButton(
+                onClick = onEditClick,
+                modifier = Modifier
+                    .size(36.dp)
+                    .then(if (editTestTag != null) Modifier.testTag(editTestTag) else Modifier)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Edit,
+                    contentDescription = editContentDescription,
+                    tint = mutedIconColor,
+                    modifier = Modifier.size(17.dp)
+                )
+            }
+
+            IconButton(
+                onClick = onDeleteClick,
+                modifier = Modifier
+                    .size(36.dp)
+                    .then(if (deleteTestTag != null) Modifier.testTag(deleteTestTag) else Modifier)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.RemoveCircleOutline,
+                    contentDescription = deleteContentDescription,
+                    tint = mutedIconColor,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
