@@ -19,13 +19,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Close
@@ -60,6 +58,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -69,9 +69,7 @@ import az.pdr.taqdiya2.data.local.PassingExpenseEntity
 import az.pdr.taqdiya2.data.local.ShoppingItemEntity
 import az.pdr.taqdiya2.data.local.ShoppingRoundEntity
 import az.pdr.taqdiya2.data.local.VendorEntity
-import az.pdr.taqdiya2.ui.components.CalmNeutralCardButton
 import az.pdr.taqdiya2.ui.components.CalmOutlinedActionButton
-import az.pdr.taqdiya2.ui.components.CalmTintedCardButton
 import az.pdr.taqdiya2.ui.components.ConfirmVendorPaymentSheet
 import az.pdr.taqdiya2.ui.components.VendorIconMapper
 import az.pdr.taqdiya2.ui.components.VendorPendingBalanceSheet
@@ -137,12 +135,15 @@ fun PocketAuditScreen(
         }
     }
 
+    val isDark = LocalIsDarkTheme.current
+    val hairlineColor = MaterialTheme.colorScheme.outline.copy(alpha = if (isDark) 0.26f else 0.22f)
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // 1. Main Pocket Financial Audit Card (كشف جرد الجيب)
         item(key = "pocket_audit_summary_card") {
@@ -154,165 +155,149 @@ fun PocketAuditScreen(
             )
         }
 
-        // 2. Quick Passing Expenses Section (+ مصروف عابر خارج البائعين)
-        item(key = "passing_expenses_header") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        // 2. Unified Passing Expenses Card (المصاريف العابرة)
+        item(key = "passing_expenses_card") {
+            val cardShape = RoundedCornerShape(18.dp)
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shape = cardShape,
+                border = ambientCardBorder(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .ambientCardShadow(shape = cardShape, elevation = 4.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "المصاريف العابرة (${uiState.passingExpenses.size}):",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "خبز، طاكسي، أكياس، أو أي مصروف خارج البائعين",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                // Calm outlined "+ مصروف عابر" button (only '+' is primary-colored)
-                CalmOutlinedActionButton(
-                    text = "مصروف عابر",
-                    icon = Icons.Outlined.Add,
-                    iconContentDescription = "إضافة مصروف عابر",
-                    iconTint = MaterialTheme.colorScheme.primary,
-                    onClick = onOpenPassingExpenseClick,
-                    modifier = Modifier.testTag("audit_add_passing_expense_button")
-                )
-            }
-        }
-
-        if (uiState.passingExpenses.isEmpty()) {
-            item(key = "passing_expenses_empty") {
-                val emptyShape = RoundedCornerShape(18.dp)
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = emptyShape,
-                    border = ambientCardBorder(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .ambientCardShadow(shape = emptyShape, elevation = 4.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.ReceiptLong,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(19.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "لا توجد مصاريف عابرة مسجلة في هذه الجولة بعد.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-        } else {
-            items(uiState.passingExpenses, key = { "expense_${it.id}" }) { expense ->
-                val expenseShape = RoundedCornerShape(18.dp)
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = expenseShape,
-                    border = ambientCardBorder(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .ambientCardShadow(shape = expenseShape, elevation = 4.dp)
-                ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                            .padding(horizontal = 13.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(9.dp)
-                                    .border(
-                                        width = 2.dp,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        shape = CircleShape
-                                    )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "المصاريف العابرة (${uiState.passingExpenses.size})",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Bold
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = expense.title,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                if (uiState.appSettings.showRial) {
-                                    Text(
-                                        text = CurrencyFormatter.formatRials(expense.amountDirhams),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
+                            Text(
+                                text = "خبز، طاكسي، أكياس، أو أي مصروف خارج البائعين",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
 
                         Spacer(modifier = Modifier.width(8.dp))
 
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        CalmOutlinedActionButton(
+                            text = "مصروف عابر",
+                            icon = Icons.Outlined.Add,
+                            iconContentDescription = "إضافة مصروف عابر",
+                            iconTint = MaterialTheme.colorScheme.primary,
+                            minHeight = 32.dp,
+                            horizontalPadding = 10.dp,
+                            verticalPadding = 5.dp,
+                            onClick = onOpenPassingExpenseClick,
+                            modifier = Modifier.testTag("audit_add_passing_expense_button")
+                        )
+                    }
+
+                    HorizontalDivider(color = hairlineColor, thickness = 0.6.dp)
+
+                    if (uiState.passingExpenses.isEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 13.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.ReceiptLong,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = CurrencyFormatter.formatDirhams(expense.amountDirhams),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                softWrap = false
+                                text = "لا توجد مصاريف عابرة مسجلة في هذه الجولة بعد.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            val isDarkExpense = LocalIsDarkTheme.current
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Box(
+                        }
+                    } else {
+                        uiState.passingExpenses.forEachIndexed { index, expense ->
+                            if (index > 0) {
+                                HorizontalDivider(color = hairlineColor, thickness = 0.6.dp)
+                            }
+                            Row(
                                 modifier = Modifier
-                                    .width(1.2.dp)
-                                    .height(20.dp)
-                                    .background(
-                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                                            alpha = if (isDarkExpense) 0.34f else 0.28f
-                                        )
-                                    )
-                            )
-                            IconButton(
-                                onClick = { onDeletePassingExpense(expense) },
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .testTag("delete_passing_expense_${expense.id}")
+                                    .fillMaxWidth()
+                                    .padding(start = 13.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.DeleteOutline,
-                                    contentDescription = "حذف ${expense.title}",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
-                                    modifier = Modifier.size(20.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .border(
+                                                width = 1.8.dp,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                shape = CircleShape
+                                            )
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column {
+                                        Text(
+                                            text = expense.title,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (uiState.appSettings.showRial) {
+                                            Text(
+                                                text = CurrencyFormatter.formatRials(expense.amountDirhams),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.width(8.dp))
+
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = CurrencyFormatter.formatDirhams(expense.amountDirhams),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    IconButton(
+                                        onClick = { onDeletePassingExpense(expense) },
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .testTag("delete_passing_expense_${expense.id}")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.DeleteOutline,
+                                            contentDescription = "حذف ${expense.title}",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -320,27 +305,10 @@ fun PocketAuditScreen(
             }
         }
 
-        // 3. Vendor-by-Vendor Breakdown & Pending Change ("بقا ليا عندو / بقا ليه عندي")
+        // 3. Unified Vendor-by-Vendor Breakdown & Pending Change Card ("كشف حساب البائعين والصرف العالق")
         if (auditVendors.isNotEmpty()) {
-            item(key = "vendor_breakdown_header") {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "كشف حساب البائعين والصرف العالق:",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            items(auditVendors, key = { "audit_vendor_${it.id}" }) { vendor ->
-                val vPurchased = purchasedItems.filter { it.vendorId == vendor.id }
-                val vWaiting = waitingItems.filter { it.vendorId == vendor.id }
-                val vCalcTotal = vPurchased.sumOf { it.totalDirhams }
-                val vPayment = uiState.vendorPayments.firstOrNull { it.vendorId == vendor.id }
-                val vActualPaid = vPayment?.actualPaidDirhams ?: vCalcTotal
-                val hasPending = abs(vendor.pendingBalanceDirhams) > 0.009
-                val vendorCardShape = RoundedCornerShape(20.dp)
-
+            item(key = "vendor_breakdown_card") {
+                val vendorCardShape = RoundedCornerShape(18.dp)
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -349,203 +317,226 @@ fun PocketAuditScreen(
                     border = ambientCardBorder(),
                     shape = vendorCardShape
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 13.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(RoundedCornerShape(11.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = VendorIconMapper.getIcon(vendor.iconKey, vendor.name),
-                                        contentDescription = vendor.name,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Column {
-                                    Text(
-                                        text = vendor.name,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = "تم شراء ${CurrencyFormatter.formatItemsCount(vPurchased.size)}" +
-                                            if (vWaiting.isNotEmpty()) " (بقي ${vWaiting.size} في الانتظار)" else "",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.width(8.dp))
-
-                            // Clean typographic total without heavy pill container
-                            Column(
-                                horizontalAlignment = Alignment.End
-                            ) {
-                                Text(
-                                    text = CurrencyFormatter.formatDirhams(vActualPaid),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = if (vActualPaid > 0.009) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f)
-                                    },
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                                if (uiState.appSettings.showRial) {
-                                    Text(
-                                        text = CurrencyFormatter.formatRials(vActualPaid),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
+                            Text(
+                                text = "كشف حساب البائعين والصرف العالق",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "${auditVendors.size}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
 
-                        if (vPayment != null && abs(vPayment.calculatedTotalDirhams - vCalcTotal) > 0.009) {
-                            Surface(
+                        HorizontalDivider(color = hairlineColor, thickness = 0.6.dp)
+
+                        auditVendors.forEachIndexed { index, vendor ->
+                            if (index > 0) {
+                                HorizontalDivider(
+                                    color = hairlineColor.copy(alpha = if (isDark) 0.34f else 0.28f),
+                                    thickness = 0.7.dp
+                                )
+                            }
+
+                            val vPurchased = purchasedItems.filter { it.vendorId == vendor.id }
+                            val vWaiting = waitingItems.filter { it.vendorId == vendor.id }
+                            val vCalcTotal = vPurchased.sumOf { it.totalDirhams }
+                            val vPayment = uiState.vendorPayments.firstOrNull { it.vendorId == vendor.id }
+                            val vActualPaid = vPayment?.actualPaidDirhams ?: vCalcTotal
+                            val hasPending = abs(vendor.pendingBalanceDirhams) > 0.009
+
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { paymentDialogVendor = vendor }
-                                    .testTag("audit_vendor_drift_warning_${vendor.id}"),
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Text(
-                                    text = "تنبيه: تغير مجموع القفة إلى ${CurrencyFormatter.formatDirhams(vCalcTotal)} بعد تأكيد الدفع (${CurrencyFormatter.formatDirhams(vPayment.actualPaidDirhams)}) — اضغط لتحديث الدفع",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
-                            }
-                        } else if (vPayment != null && vPayment.forgivenDiscountDirhams > 0.0) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Text(
-                                    text = "حساب الميزان كان ${CurrencyFormatter.formatDirhams(vPayment.calculatedTotalDirhams)} — سامح البائع في ${CurrencyFormatter.formatDirhams(vPayment.forgivenDiscountDirhams)}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
-
-                        if (hasPending) {
-                            val isVendorOwingMe = vendor.pendingBalanceDirhams > 0.0
-                            val absPending = abs(vendor.pendingBalanceDirhams)
-                            val rialSuffix = if (uiState.appSettings.showRial) {
-                                " (${CurrencyFormatter.formatRials(absPending)})"
-                            } else {
-                                ""
-                            }
-                            Surface(
-                                color = if (isVendorOwingMe) {
-                                    MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f)
-                                } else {
-                                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
-                                },
-                                shape = RoundedCornerShape(10.dp)
+                                    .padding(horizontal = 13.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        text = if (isVendorOwingMe) {
-                                            "بقا ليا عندو: ${CurrencyFormatter.formatDirhams(absPending)}$rialSuffix"
-                                        } else {
-                                            "بقا ليه عندي: ${CurrencyFormatter.formatDirhams(absPending)}$rialSuffix"
-                                        },
-                                        style = MaterialTheme.typography.labelLarge,
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(32.dp)
+                                                .clip(RoundedCornerShape(9.dp))
+                                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = VendorIconMapper.getIcon(vendor.iconKey, vendor.name),
+                                                contentDescription = vendor.name,
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Column {
+                                            Text(
+                                                text = vendor.name,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "تم شراء ${CurrencyFormatter.formatItemsCount(vPurchased.size)}" +
+                                                    if (vWaiting.isNotEmpty()) " • بقي ${vWaiting.size} في الانتظار" else "",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.width(8.dp))
+
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text(
+                                            text = CurrencyFormatter.formatDirhams(vActualPaid),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = if (vActualPaid > 0.009) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f)
+                                            },
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                        if (uiState.appSettings.showRial) {
+                                            Text(
+                                                text = CurrencyFormatter.formatRials(vActualPaid),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                    }
+                                }
+
+                                if (vPayment != null && abs(vPayment.calculatedTotalDirhams - vCalcTotal) > 0.009) {
+                                    Surface(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(9.dp))
+                                            .clickable { paymentDialogVendor = vendor }
+                                            .testTag("audit_vendor_drift_warning_${vendor.id}"),
+                                        color = MaterialTheme.colorScheme.secondaryContainer,
+                                        shape = RoundedCornerShape(9.dp)
+                                    ) {
+                                        Text(
+                                            text = "تنبيه: تغير مجموع القفة إلى ${CurrencyFormatter.formatDirhams(vCalcTotal)} بعد تأكيد الدفع (${CurrencyFormatter.formatDirhams(vPayment.actualPaidDirhams)}) — اضغط لتحديث الدفع",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                } else if (vPayment != null && vPayment.forgivenDiscountDirhams > 0.0) {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
+                                        shape = RoundedCornerShape(9.dp)
+                                    ) {
+                                        Text(
+                                            text = "حساب الميزان كان ${CurrencyFormatter.formatDirhams(vPayment.calculatedTotalDirhams)} — سامح البائع في ${CurrencyFormatter.formatDirhams(vPayment.forgivenDiscountDirhams)}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                            fontWeight = FontWeight.Medium,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                }
+
+                                if (hasPending) {
+                                    val isVendorOwingMe = vendor.pendingBalanceDirhams > 0.0
+                                    val absPending = abs(vendor.pendingBalanceDirhams)
+                                    val rialSuffix = if (uiState.appSettings.showRial) {
+                                        " (${CurrencyFormatter.formatRials(absPending)})"
+                                    } else {
+                                        ""
+                                    }
+                                    Surface(
                                         color = if (isVendorOwingMe) {
-                                            MaterialTheme.colorScheme.onTertiaryContainer
+                                            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f)
                                         } else {
-                                            MaterialTheme.colorScheme.onErrorContainer
+                                            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
                                         },
-                                        fontWeight = FontWeight.SemiBold
+                                        shape = RoundedCornerShape(9.dp)
+                                    ) {
+                                        Text(
+                                            text = if (isVendorOwingMe) {
+                                                "بقا ليا عندو: ${CurrencyFormatter.formatDirhams(absPending)}$rialSuffix"
+                                            } else {
+                                                "بقا ليه عندي: ${CurrencyFormatter.formatDirhams(absPending)}$rialSuffix"
+                                            },
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (isVendorOwingMe) {
+                                                MaterialTheme.colorScheme.onTertiaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onErrorContainer
+                                            },
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 9.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    val showPaymentAction = vPurchased.isNotEmpty() || vPayment != null
+                                    if (showPaymentAction) {
+                                        val isOutOfSync = vPayment != null && abs(vPayment.calculatedTotalDirhams - vCalcTotal) > 0.009
+                                        AuditCompactActionPill(
+                                            text = when {
+                                                isOutOfSync -> "تحديث الدفع الآن"
+                                                vPayment != null -> "تعديل الدفع"
+                                                else -> "تأكيد الدفع"
+                                            },
+                                            icon = Icons.Outlined.Payments,
+                                            isTinted = true,
+                                            accentColor = if (isOutOfSync) {
+                                                MaterialTheme.colorScheme.secondary
+                                            } else {
+                                                MaterialTheme.colorScheme.primary
+                                            },
+                                            onClick = { paymentDialogVendor = vendor },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+
+                                    AuditCompactActionPill(
+                                        text = if (hasPending) "تصفية الصرف" else "تسجيل صرف عالق",
+                                        icon = Icons.Outlined.Handshake,
+                                        isTinted = !showPaymentAction && hasPending,
+                                        accentColor = MaterialTheme.colorScheme.primary,
+                                        onClick = { pendingBalanceDialogVendor = vendor },
+                                        modifier = Modifier.weight(1f)
                                     )
                                 }
-                            }
-                        }
-
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.28f),
-                            thickness = 0.8.dp
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            val showPaymentAction = vPurchased.isNotEmpty() || vPayment != null
-                            if (showPaymentAction) {
-                                val isOutOfSync = vPayment != null && abs(vPayment.calculatedTotalDirhams - vCalcTotal) > 0.009
-                                CalmTintedCardButton(
-                                    text = when {
-                                        isOutOfSync -> "تحديث الدفع الآن"
-                                        vPayment != null -> "تعديل الدفع"
-                                        else -> "تأكيد الدفع"
-                                    },
-                                    icon = Icons.Outlined.Payments,
-                                    iconContentDescription = null,
-                                    accentColor = if (isOutOfSync) {
-                                        MaterialTheme.colorScheme.secondary
-                                    } else {
-                                        MaterialTheme.colorScheme.primary
-                                    },
-                                    onClick = { paymentDialogVendor = vendor },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-
-                            if (!showPaymentAction && hasPending) {
-                                CalmTintedCardButton(
-                                    text = "تصفية الصرف",
-                                    icon = Icons.Outlined.Handshake,
-                                    iconContentDescription = null,
-                                    onClick = { pendingBalanceDialogVendor = vendor },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            } else {
-                                CalmNeutralCardButton(
-                                    text = if (hasPending) "تصفية الصرف" else "تسجيل صرف عالق",
-                                    icon = Icons.Outlined.Handshake,
-                                    iconContentDescription = null,
-                                    onClick = { pendingBalanceDialogVendor = vendor },
-                                    modifier = Modifier.weight(1f)
-                                )
                             }
                         }
                     }
@@ -553,125 +544,113 @@ fun PocketAuditScreen(
             }
         }
 
-        // 4. Archived Shopping Rounds Section (أرشيف وسجل الجولات السابقة)
-        item(key = "archived_rounds_header") {
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+        // 4. Unified Archived Shopping Rounds Card (أرشيف وسجل الجولات السابقة)
+        item(key = "archived_rounds_card") {
+            val archiveCardShape = RoundedCornerShape(18.dp)
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .ambientCardShadow(shape = archiveCardShape, elevation = 4.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = ambientCardBorder(),
+                shape = archiveCardShape
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.History,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
-                Text(
-                    text = "أرشيف الجولات السابقة (${uiState.archivedRounds.size}):",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-
-        if (uiState.archivedRounds.isEmpty()) {
-            item(key = "archived_rounds_empty") {
-                val emptyArchiveShape = RoundedCornerShape(18.dp)
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = emptyArchiveShape,
-                    border = ambientCardBorder(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .ambientCardShadow(shape = emptyArchiveShape, elevation = 4.dp)
-                ) {
-                    Text(
-                        text = "لا توجد جولات مؤرشفة بعد. عند الانتهاء من التقدية والعودة للبيت، اضغط على «إنهاء الجولة وحفظها في الأرشيف» ليُحفظ سجل تقديتك هنا.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                }
-            }
-        } else {
-            items(uiState.archivedRounds, key = { "archived_round_${it.id}" }) { round ->
-                val dateFormat = remember { SimpleDateFormat("yyyy/MM/dd - HH:mm", Locale.getDefault()) }
-                val dateStr = dateFormat.format(Date(round.completedAt ?: round.createdAt))
-                val archiveCardShape = RoundedCornerShape(18.dp)
-
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .ambientCardShadow(shape = archiveCardShape, elevation = 4.dp)
-                        .clip(archiveCardShape)
-                        .clickable { viewingArchivedRound = round }
-                        .testTag("archived_round_card_${round.id}"),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = ambientCardBorder(),
-                    shape = archiveCardShape
-                ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(horizontal = 13.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = round.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "$dateStr • ${CurrencyFormatter.formatPurchasedItemsCount(round.archivedItemsCount)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "خرجت بـ ${CurrencyFormatter.formatPocketDirhams(round.initialPocketDirhams)} | صرفت ${CurrencyFormatter.formatDirhams(round.archivedTotalSpentDirhams)}",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-
-                        val isDarkArchive = LocalIsDarkTheme.current
-                        Spacer(modifier = Modifier.width(12.dp))
                         Box(
                             modifier = Modifier
-                                .width(1.2.dp)
-                                .height(24.dp)
-                                .background(
-                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                                        alpha = if (isDarkArchive) 0.34f else 0.28f
-                                    )
-                                )
-                        )
-
-                        IconButton(
-                            onClick = { onDeleteArchivedRound(round) },
-                            modifier = Modifier
-                                .size(42.dp)
-                                .testTag("delete_archived_round_${round.id}")
+                                .size(28.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)),
+                            contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.DeleteOutline,
-                                contentDescription = "حذف الجولة من الأرشيف",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
-                                modifier = Modifier.size(20.dp)
+                                imageVector = Icons.Outlined.History,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
                             )
+                        }
+                        Text(
+                            text = "أرشيف الجولات السابقة (${uiState.archivedRounds.size})",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    HorizontalDivider(color = hairlineColor, thickness = 0.6.dp)
+
+                    if (uiState.archivedRounds.isEmpty()) {
+                        Text(
+                            text = "لا توجد جولات مؤرشفة بعد. عند الانتهاء من التقدية والعودة للبيت، اضغط على «إنهاء الجولة وحفظها في الأرشيف» ليُحفظ سجل تقديتك هنا.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp)
+                        )
+                    } else {
+                        val dateFormat = remember { SimpleDateFormat("yyyy/MM/dd - HH:mm", Locale.getDefault()) }
+                        uiState.archivedRounds.forEachIndexed { index, round ->
+                            if (index > 0) {
+                                HorizontalDivider(color = hairlineColor, thickness = 0.6.dp)
+                            }
+                            val dateStr = dateFormat.format(Date(round.completedAt ?: round.createdAt))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { viewingArchivedRound = round }
+                                    .testTag("archived_round_card_${round.id}")
+                                    .padding(start = 13.dp, end = 6.dp, top = 9.dp, bottom = 9.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = round.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "$dateStr • ${CurrencyFormatter.formatPurchasedItemsCount(round.archivedItemsCount)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = "خرجت بـ ${CurrencyFormatter.formatPocketDirhams(round.initialPocketDirhams)} | صرفت ${CurrencyFormatter.formatDirhams(round.archivedTotalSpentDirhams)}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.width(6.dp))
+
+                                IconButton(
+                                    onClick = { onDeleteArchivedRound(round) },
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .testTag("delete_archived_round_${round.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.DeleteOutline,
+                                        contentDescription = "حذف الجولة من الأرشيف",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -837,6 +816,62 @@ fun PocketAuditScreen(
 }
 
 @Composable
+private fun AuditCompactActionPill(
+    text: String,
+    icon: ImageVector,
+    isTinted: Boolean,
+    accentColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isDark = LocalIsDarkTheme.current
+    val shape = RoundedCornerShape(10.dp)
+    Surface(
+        modifier = modifier
+            .heightIn(min = 36.dp)
+            .clip(shape)
+            .clickable(onClick = onClick),
+        color = if (isTinted) {
+            accentColor.copy(alpha = if (isDark) 0.16f else 0.09f)
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.35f else 0.32f)
+        },
+        border = BorderStroke(
+            width = 0.9.dp,
+            color = if (isTinted) {
+                accentColor.copy(alpha = if (isDark) 0.42f else 0.30f)
+            } else {
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)
+            }
+        ),
+        shape = shape
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (isTinted) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(5.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (isTinted) accentColor else MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
 private fun PocketLedgerSummaryCard(
     uiState: HomePrepUiState,
     purchasedItemsCount: Int,
@@ -845,13 +880,12 @@ private fun PocketLedgerSummaryCard(
 ) {
     val isOverBudget = uiState.netPocketBalanceDirhams < -0.009
     val showRial = uiState.appSettings.showRial
-    val summaryShape = RoundedCornerShape(22.dp)
+    val summaryShape = RoundedCornerShape(18.dp)
 
-    // Single floating card with ambient shadow and zero nested hard borders!
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .ambientCardShadow(shape = summaryShape, elevation = 6.dp),
+            .ambientCardShadow(shape = summaryShape, elevation = 5.dp),
         color = MaterialTheme.colorScheme.surface,
         border = ambientCardBorder(),
         shape = summaryShape
@@ -859,207 +893,23 @@ private fun PocketLedgerSummaryCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(13.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.AccountBalanceWallet,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(21.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "كشف جرد الجيب",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "اشتريت ${CurrencyFormatter.formatItemsCount(purchasedItemsCount)} • بقي $waitingItemsCount في القائمة",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-            }
-
-            // Two balanced side-by-side stat tiles with subtle crisp borders
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                // Tile 1: Initial Pocket
-                Surface(
-                    modifier = Modifier.weight(1f),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
-                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = "خرجت من البيت بـ",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = CurrencyFormatter.formatPocketDirhams(uiState.initialPocketDirhams),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                        if (showRial) {
-                            Text(
-                                text = CurrencyFormatter.formatPocketRials(uiState.initialPocketDirhams),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
-                }
-
-                // Tile 2: Total Actual Spent
-                Surface(
-                    modifier = Modifier.weight(1f),
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
-                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = "مجموع ما صرفته",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.92f),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = CurrencyFormatter.formatDirhams(uiState.totalActualSpentDirhams),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.secondary,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.testTag("audit_total_spent_text")
-                        )
-                        if (showRial) {
-                            Text(
-                                text = CurrencyFormatter.formatRials(uiState.totalActualSpentDirhams),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (uiState.totalPassingExpensesDirhams > 0.0) {
-                Text(
-                    text = "تفصيل المصروف: عند البائعين ${CurrencyFormatter.formatDirhams(uiState.totalActualVendorPaidDirhams)} + مصاريف عابرة ${CurrencyFormatter.formatDirhams(uiState.totalPassingExpensesDirhams)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
-            }
-
-            // Optional Row: Savings from Forgiven Small Change
-            if (uiState.totalForgivenSavingsDirhams > 0.0) {
-                Surface(
-                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Savings,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.tertiary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "توفير المسامحة في الصرف:",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                        Text(
-                            text = "+ ${CurrencyFormatter.formatDirhams(uiState.totalForgivenSavingsDirhams)}" +
-                                if (showRial) " (${CurrencyFormatter.formatRials(uiState.totalForgivenSavingsDirhams)})" else "",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.tertiary,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
-            }
-
-            // Highlighted Remaining in Pocket Banner (non-breaking space prevents "بـ:" from wrapping onto a separate line!)
+            // Highlighted Remaining in Pocket Banner prominently at top (matches previews C & D)
             Surface(
                 color = if (isOverBudget) {
-                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.75f)
+                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f)
                 } else {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
                 },
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(13.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 11.dp, vertical = 9.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1070,7 +920,7 @@ private fun PocketLedgerSummaryCard(
                             } else {
                                 "الباقي المفترض في جيبك\u00A0الآن:"
                             },
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MaterialTheme.typography.labelLarge,
                             color = if (isOverBudget) {
                                 MaterialTheme.colorScheme.onErrorContainer
                             } else {
@@ -1083,7 +933,7 @@ private fun PocketLedgerSummaryCard(
                         if (showRial) {
                             Text(
                                 text = CurrencyFormatter.formatPocketRials(abs(uiState.netPocketBalanceDirhams)),
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = if (isOverBudget) {
                                     MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f)
                                 } else {
@@ -1101,7 +951,7 @@ private fun PocketLedgerSummaryCard(
                     Surface(
                         color = if (isOverBudget) MaterialTheme.colorScheme.error else heroPrimaryContainerColor(),
                         border = if (isOverBudget) null else heroPrimaryDarkBorder(),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(10.dp)
                     ) {
                         Text(
                             text = CurrencyFormatter.formatPocketDirhams(abs(uiState.netPocketBalanceDirhams)),
@@ -1111,33 +961,184 @@ private fun PocketLedgerSummaryCard(
                             maxLines = 1,
                             softWrap = false,
                             modifier = Modifier
-                                .padding(horizontal = 14.dp, vertical = 6.dp)
+                                .padding(horizontal = 12.dp, vertical = 5.dp)
                                 .testTag("audit_remaining_pocket_text")
                         )
                     }
                 }
             }
 
-            // Finish & Archive Round Button
+            // Two balanced compact side-by-side stat tiles
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Tile 1: Initial Pocket
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
+                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.50f)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "خرجت من البيت بـ",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = CurrencyFormatter.formatPocketDirhams(uiState.initialPocketDirhams),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        if (showRial) {
+                            Text(
+                                text = CurrencyFormatter.formatPocketRials(uiState.initialPocketDirhams),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+
+                // Tile 2: Total Actual Spent
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "مجموع ما صرفته",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.92f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = CurrencyFormatter.formatDirhams(uiState.totalActualSpentDirhams),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.secondary,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.testTag("audit_total_spent_text")
+                        )
+                        if (showRial) {
+                            Text(
+                                text = CurrencyFormatter.formatRials(uiState.totalActualSpentDirhams),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Compact items count & optional expense breakdown
+            Text(
+                text = buildString {
+                    append("اشتريت ${CurrencyFormatter.formatItemsCount(purchasedItemsCount)} • بقي $waitingItemsCount في القائمة")
+                    if (uiState.totalPassingExpensesDirhams > 0.0) {
+                        append("\nعند البائعين ${CurrencyFormatter.formatDirhams(uiState.totalActualVendorPaidDirhams)} + عابرة ${CurrencyFormatter.formatDirhams(uiState.totalPassingExpensesDirhams)}")
+                    }
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 2.dp)
+            )
+
+            // Optional Row: Savings from Forgiven Small Change
+            if (uiState.totalForgivenSavingsDirhams > 0.0) {
+                Surface(
+                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Savings,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "توفير المسامحة في الصرف:",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Text(
+                            text = "+ ${CurrencyFormatter.formatDirhams(uiState.totalForgivenSavingsDirhams)}" +
+                                if (showRial) " (${CurrencyFormatter.formatRials(uiState.totalForgivenSavingsDirhams)})" else "",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+
+            // Compact Finish & Archive Round Button
             Button(
                 onClick = onOpenFinishRound,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 54.dp)
+                    .heightIn(min = 44.dp)
                     .testTag("open_finish_round_button"),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = heroPrimaryContainerColor(),
                     contentColor = heroPrimaryContentColor()
                 ),
                 border = heroPrimaryDarkBorder(),
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(13.dp)
             ) {
-                Icon(Icons.Outlined.Archive, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
+                Icon(
+                    imageVector = Icons.Outlined.Archive,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(7.dp))
                 Text(
                     text = "إنهاء الجولة وحفظها في الأرشيف",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
                     maxLines = 2
