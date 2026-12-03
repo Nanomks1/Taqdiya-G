@@ -25,16 +25,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.ContentPasteGo
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.QueryStats
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -82,16 +86,20 @@ fun HomePrepScreen(
     onOpenDictionaryClick: () -> Unit,
     onOpenVendorsClick: () -> Unit,
     onOpenPriceTrackerClick: () -> Unit,
+    onOpenWhatsAppImportClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
     val reduceMotion = LocalReduceMotion.current
     var showSearchBar by rememberSaveable { mutableStateOf(false) }
 
-    val activeItems = remember(uiState.shoppingItems, uiState.searchQuery, uiState.filterVendorId) {
-        uiState.shoppingItems.filter { item ->
-            !item.isDeleted &&
-                (uiState.filterVendorId == null || item.vendorId == uiState.filterVendorId) &&
+    val allRoundItems = remember(uiState.shoppingItems) {
+        uiState.shoppingItems.filter { !it.isDeleted }
+    }
+
+    val activeItems = remember(allRoundItems, uiState.searchQuery, uiState.filterVendorId) {
+        allRoundItems.filter { item ->
+            (uiState.filterVendorId == null || item.vendorId == uiState.filterVendorId) &&
                 (uiState.searchQuery.isBlank() ||
                     CurrencyFormatter.matchesArabicQuery(item.name, uiState.searchQuery) ||
                     CurrencyFormatter.matchesArabicQuery(item.note, uiState.searchQuery))
@@ -100,6 +108,11 @@ fun HomePrepScreen(
 
     val groupedByVendor = remember(activeItems) {
         activeItems.groupBy { it.vendorId }
+    }
+
+    val vendorsWithAnyItems = remember(uiState.vendors, allRoundItems) {
+        val ids = allRoundItems.map { it.vendorId }.toSet()
+        uiState.vendors.filter { it.id in ids }
     }
 
     val starterFrequentItems = remember(uiState.dictionaryItems) {
@@ -231,8 +244,41 @@ fun HomePrepScreen(
                                 .heightIn(min = 34.dp)
                                 .tactilePressScale()
                                 .clip(pillShape)
+                                .clickable(onClick = onOpenWhatsAppImportClick)
+                                .testTag("card_open_whatsapp_import_button"),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = ambientCardBorder(),
+                            shape = pillShape
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ContentPasteGo,
+                                    contentDescription = "استيراد قائمة من نص",
+                                    modifier = Modifier.size(15.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = "استيراد",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+
+                        Surface(
+                            modifier = Modifier
+                                .heightIn(min = 34.dp)
+                                .tactilePressScale()
+                                .clip(pillShape)
                                 .clickable { showSearchBar = !showSearchBar },
-                            color = if (showSearchBar || uiState.searchQuery.isNotBlank()) {
+                            color = if (showSearchBar || uiState.searchQuery.isNotBlank() || uiState.filterVendorId != null) {
                                 MaterialTheme.colorScheme.primaryContainer
                             } else {
                                 MaterialTheme.colorScheme.surface
@@ -246,9 +292,9 @@ fun HomePrepScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Search,
-                                    contentDescription = "بحث في النواقص",
+                                    contentDescription = "بحث وتصفية النواقص",
                                     modifier = Modifier.size(16.dp),
-                                    tint = if (showSearchBar || uiState.searchQuery.isNotBlank()) {
+                                    tint = if (showSearchBar || uiState.searchQuery.isNotBlank() || uiState.filterVendorId != null) {
                                         MaterialTheme.colorScheme.onPrimaryContainer
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant
@@ -258,7 +304,7 @@ fun HomePrepScreen(
                         }
                     }
 
-                    if (showSearchBar || uiState.searchQuery.isNotBlank()) {
+                    if (showSearchBar || uiState.searchQuery.isNotBlank() || uiState.filterVendorId != null) {
                         Spacer(modifier = Modifier.height(8.dp))
                         OutlinedTextField(
                             value = uiState.searchQuery,
@@ -280,12 +326,129 @@ fun HomePrepScreen(
                                 .fillMaxWidth()
                                 .testTag("shopping_list_search_input")
                         )
+                        if (vendorsWithAnyItems.size >= 2 || uiState.filterVendorId != null) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                FilterChip(
+                                    selected = uiState.filterVendorId == null,
+                                    onClick = { onFilterVendorChanged(null) },
+                                    label = { Text("الكل") }
+                                )
+                                vendorsWithAnyItems.forEach { vendor ->
+                                    FilterChip(
+                                        selected = uiState.filterVendorId == vendor.id,
+                                        onClick = {
+                                            val next = if (uiState.filterVendorId == vendor.id) null else vendor.id
+                                            onFilterVendorChanged(next)
+                                        },
+                                        label = { Text(vendor.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
 
-            // 2. Empty State: Instant 1-Tap Tactile Grid
-            if (activeItems.isEmpty()) {
+            // 1.5 Pre-Departure Pending Cost Estimate Strip (shown only when estimated cost > 0)
+            val estimate = uiState.pendingCostEstimate
+            if (estimate.hasAnyEstimate) {
+                item(key = "pending_cost_estimate_strip") {
+                    val projectedTotal = CurrencyFormatter.roundMoney(
+                        uiState.totalActualSpentDirhams + estimate.totalEstimatedDirhams
+                    )
+                    val overBudgetBy = if (uiState.initialPocketDirhams > 0.0) {
+                        CurrencyFormatter.roundMoney(projectedTotal - uiState.initialPocketDirhams)
+                    } else {
+                        0.0
+                    }
+                    val isOverPocket = overBudgetBy > 0.5
+                    val stripShape = RoundedCornerShape(12.dp)
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("pending_cost_estimate_strip"),
+                        color = if (isOverPocket) {
+                            MaterialTheme.colorScheme.errorContainer
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
+                        border = if (isOverPocket) null else ambientCardBorder(),
+                        shape = stripShape
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Calculate,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = if (isOverPocket) {
+                                        MaterialTheme.colorScheme.onErrorContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.primary
+                                    }
+                                )
+                                val countNote = if (estimate.isPartial) {
+                                    " (${estimate.pricedItemsCount} من ${estimate.totalPendingItemsCount})"
+                                } else {
+                                    ""
+                                }
+                                Text(
+                                    text = "تقدير النواقص: ~${CurrencyFormatter.formatDirhams(estimate.totalEstimatedDirhams)}$countNote",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (isOverPocket) {
+                                        MaterialTheme.colorScheme.onErrorContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            if (isOverPocket) {
+                                Text(
+                                    text = "يفوق الجيب بـ ${CurrencyFormatter.formatDirhams(overBudgetBy)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            } else if (uiState.appSettings.showRial) {
+                                Text(
+                                    text = "(${CurrencyFormatter.formatRials(estimate.totalEstimatedDirhams)})",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. Empty State: Either Truly Empty Round OR Empty Search/Filter Result
+            if (allRoundItems.isEmpty()) {
                 item(key = "instant_starter_grid") {
                     val starterShape = RoundedCornerShape(18.dp)
                     Surface(
@@ -302,7 +465,7 @@ fun HomePrepScreen(
                                 .padding(14.dp)
                         ) {
                             Text(
-                                text = "كناش النواقص جاهز — اضغط على أي غرض لإضافته فوراً:",
+                                text = "كناش النواقص جاهز. اضغط على أي غرض لإضافته فوراً:",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Bold
@@ -352,6 +515,42 @@ fun HomePrepScreen(
                                         }
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+            } else if (activeItems.isEmpty()) {
+                item(key = "empty_search_filter_state") {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("empty_search_filter_card"),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = ambientCardBorder(),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "لا توجد أغراض مطابقة للبحث أو التصفية الحالية",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Bold
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    onSearchQueryChanged("")
+                                    onFilterVendorChanged(null)
+                                    showSearchBar = false
+                                },
+                                modifier = Modifier.testTag("clear_search_and_filter_button")
+                            ) {
+                                Text("إظهار كل القائمة")
                             }
                         }
                     }

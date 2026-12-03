@@ -7,8 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,14 +33,13 @@ import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Handshake
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.ReceiptLong
-import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -74,10 +71,13 @@ import az.pdr.taqdiya2.data.local.ShoppingItemEntity
 import az.pdr.taqdiya2.data.local.VendorEntity
 import az.pdr.taqdiya2.ui.components.CalmOutlinedActionButton
 import az.pdr.taqdiya2.ui.components.ConfirmVendorPaymentSheet
-import az.pdr.taqdiya2.ui.components.PriceTrendBadge
+import az.pdr.taqdiya2.ui.components.MarketVendorReorderDialog
+import az.pdr.taqdiya2.ui.components.MoveItemVendorDialog
+import az.pdr.taqdiya2.ui.components.PurchasedMarketItemRow
 import az.pdr.taqdiya2.ui.components.VendorIconMapper
 import az.pdr.taqdiya2.ui.components.VendorItemPricingSheet
 import az.pdr.taqdiya2.ui.components.VendorPendingBalanceSheet
+import az.pdr.taqdiya2.ui.components.WaitingMarketItemRow
 import az.pdr.taqdiya2.ui.theme.LocalIsDarkTheme
 import az.pdr.taqdiya2.ui.theme.LocalReduceMotion
 import az.pdr.taqdiya2.ui.theme.ambientCardBorder
@@ -88,7 +88,6 @@ import az.pdr.taqdiya2.ui.theme.heroPrimaryDarkBorder
 import az.pdr.taqdiya2.ui.theme.tactilePressScale
 import az.pdr.taqdiya2.ui.viewmodel.HomePrepUiState
 import az.pdr.taqdiya2.util.CurrencyFormatter
-import az.pdr.taqdiya2.util.PriceEvaluation
 import az.pdr.taqdiya2.util.PriceTrendAnalyzer
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -123,6 +122,8 @@ fun AtVendorScreen(
     onOpenItemPriceHistory: (itemName: String, vendorId: Long, fallbackPriceDh: Double) -> Unit,
     onOpenQuickPadForVendor: (Long?) -> Unit,
     onOpenMarketCalculatorSettings: (() -> Unit)? = null,
+    onMoveMarketVendorOrder: (vendorId: Long, moveUp: Boolean, scopedVendorIds: List<Long>) -> Unit = { _, _, _ -> },
+    onMoveShoppingItemToVendor: (item: ShoppingItemEntity, newVendorId: Long, alsoSetAsDefault: Boolean) -> Unit = { _, _, _ -> },
     onReturnToHomePrep: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -138,6 +139,8 @@ fun AtVendorScreen(
     }
 
     var pricingItem by remember { mutableStateOf<ShoppingItemEntity?>(null) }
+    var movingVendorItem by remember { mutableStateOf<ShoppingItemEntity?>(null) }
+    var showReorderVendorsDialog by remember { mutableStateOf(false) }
     var confirmPaymentVendorId by remember { mutableStateOf<Long?>(null) }
     var pendingBalanceVendorId by remember { mutableStateOf<Long?>(null) }
 
@@ -350,14 +353,53 @@ fun AtVendorScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "بائعو الجولة (${vendorsWithItems.size}):",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "بائعو الجولة (${vendorsWithItems.size}):",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        if (vendorsWithItems.size >= 2) {
+                            Surface(
+                                modifier = Modifier
+                                    .heightIn(min = 28.dp)
+                                    .tactilePressScale()
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .clickable { showReorderVendorsDialog = true }
+                                    .testTag("market_reorder_vendors_button"),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = ambientCardBorder(),
+                                shape = RoundedCornerShape(9.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.SwapVert,
+                                        contentDescription = "تعديل ترتيب البائعين في السوق",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = "ترتيب",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        }
+                    }
 
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -445,9 +487,12 @@ fun AtVendorScreen(
                             modifier = Modifier
                                 .heightIn(min = 36.dp)
                                 .tactilePressScale()
-                                .ambientCardShadow(
-                                    shape = pillShape,
-                                    elevation = if (isSelected) 3.dp else 1.dp
+                                .then(
+                                    if (isSelected) {
+                                        Modifier.ambientCardShadow(shape = pillShape, elevation = 3.dp)
+                                    } else {
+                                        Modifier
+                                    }
                                 )
                                 .clip(pillShape)
                                 .clickable {
@@ -564,7 +609,6 @@ fun AtVendorScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .tactilePressScale(targetScale = 0.985f)
-                                    .ambientCardShadow(shape = bannerShape, elevation = 3.dp)
                                     .clip(bannerShape)
                                     .clickable {
                                         onSelectMarketVendor(pageVendor.id)
@@ -791,6 +835,10 @@ fun AtVendorScreen(
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 onEditItemClick(item)
                                             },
+                                            onOpenMoveVendor = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                movingVendorItem = item
+                                            },
                                             onOpenPriceHistory = {
                                                 onOpenItemPriceHistory(item.name, item.vendorId, item.unitPriceDirhams)
                                             },
@@ -1012,7 +1060,7 @@ fun AtVendorScreen(
                                         )
                                         Text(
                                             text = when {
-                                                isConfirmedPaymentOutOfSync -> "تغيرت القفة — حدّث الدفع المؤكد"
+                                                isConfirmedPaymentOutOfSync -> "تغيرت القفة: حدّث الدفع المؤكد"
                                                 activeBarConfirmedPayment != null -> {
                                                     if (activeBarConfirmedPayment.forgivenDiscountDirhams > 0.0) {
                                                         "تم تأكيد الدفع (وفّرت ${CurrencyFormatter.formatDirhams(activeBarConfirmedPayment.forgivenDiscountDirhams)})"
@@ -1193,6 +1241,11 @@ fun AtVendorScreen(
                 )
             },
             onOpenMarketCalculatorSettings = onOpenMarketCalculatorSettings,
+            onOpenMoveVendor = {
+                val target = activePricingItem
+                pricingItem = null
+                movingVendorItem = target
+            },
             onConfirmPurchase = { mode, unitPriceDh, qty, cleaningDh, totalDh ->
                 onConfirmItemPurchase(
                     activePricingItem,
@@ -1204,6 +1257,31 @@ fun AtVendorScreen(
                 )
             },
             onDismiss = { pricingItem = null }
+        )
+    }
+
+    val itemToMove = movingVendorItem
+    if (itemToMove != null) {
+        MoveItemVendorDialog(
+            item = itemToMove,
+            vendors = uiState.vendors,
+            onMoveToVendor = { targetVendorId, setAsDefault ->
+                onMoveShoppingItemToVendor(itemToMove, targetVendorId, setAsDefault)
+                onSelectMarketVendor(targetVendorId)
+                movingVendorItem = null
+            },
+            onDismiss = { movingVendorItem = null }
+        )
+    }
+
+    if (showReorderVendorsDialog && vendorsWithItems.size >= 2) {
+        MarketVendorReorderDialog(
+            marketVendors = vendorsWithItems,
+            activeRoundItems = activeRoundItems,
+            onMoveVendor = { vendorId, moveUp ->
+                onMoveMarketVendorOrder(vendorId, moveUp, vendorsWithItems.map { it.id })
+            },
+            onDismiss = { showReorderVendorsDialog = false }
         )
     }
 
@@ -1249,470 +1327,5 @@ fun AtVendorScreen(
             },
             onDismiss = { pendingBalanceVendorId = null }
         )
-    }
-}
-
-@Composable
-private fun WaitingMarketItemRow(
-    item: ShoppingItemEntity,
-    usualPriceEvaluation: PriceEvaluation,
-    explicitMoneyDirhams: Double? = null,
-    showRial: Boolean = true,
-    showPriceTrendBadge: Boolean = true,
-    onOpenPricing: () -> Unit,
-    onQuickBuyFixed: (Double) -> Unit = {},
-    onEditItem: () -> Unit = {},
-    onOpenPriceHistory: () -> Unit,
-    onDeleteItem: () -> Unit
-) {
-    val isDark = LocalIsDarkTheme.current
-    val hasQuickBuy = explicitMoneyDirhams != null && explicitMoneyDirhams > 0.0
-    val mutedIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
-    val hasUsualPrice = showPriceTrendBadge && usualPriceEvaluation.referenceUsualDirhams > 0.0
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onOpenPricing)
-            .padding(vertical = 7.dp)
-            .testTag("market_waiting_item_${item.id}"),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Right (RTL start): Ring + Item Name + Note / Usual Price Link
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .border(
-                        width = 1.8.dp,
-                        color = MaterialTheme.colorScheme.primary,
-                        shape = CircleShape
-                    )
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = item.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (item.note.isNotBlank() || hasUsualPrice) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        if (item.note.isNotBlank()) {
-                            Text(
-                                text = item.note,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false)
-                            )
-                        }
-                        if (hasUsualPrice) {
-                            val rialShort = if (showRial) {
-                                " (${CurrencyFormatter.formatRials(usualPriceEvaluation.referenceUsualDirhams)})"
-                            } else {
-                                ""
-                            }
-                            Surface(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .clickable(onClick = onOpenPriceHistory)
-                                    .testTag("open_item_price_history_${item.id}"),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(
-                                    alpha = if (isDark) 0.55f else 0.72f
-                                ),
-                                shape = RoundedCornerShape(6.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.History,
-                                        contentDescription = "سجل الأثمنة",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(11.dp)
-                                    )
-                                    Text(
-                                        text = "${usualPriceEvaluation.badgeLabel}$rialShort",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.width(6.dp))
-
-        // Left (RTL end): Inline Quick Buy / Calculate + Compact Edit & Delete Icons
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            if (hasQuickBuy && explicitMoneyDirhams != null) {
-                Surface(
-                    modifier = Modifier
-                        .heightIn(min = 34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { onQuickBuyFixed(explicitMoneyDirhams) }
-                        .testTag("market_quick_buy_fixed_${item.id}"),
-                    color = MaterialTheme.colorScheme.tertiary.copy(alpha = if (isDark) 0.22f else 0.14f),
-                    border = BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.tertiary.copy(alpha = if (isDark) 0.45f else 0.35f)
-                    ),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Check,
-                            contentDescription = "شراء سريع بـ ${CurrencyFormatter.formatDirhams(explicitMoneyDirhams)}",
-                            tint = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = "${CurrencyFormatter.formatAmountPlain(explicitMoneyDirhams)} د.م",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.tertiary,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
-
-                Surface(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .clickable(onClick = onOpenPricing),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.45f else 0.55f),
-                    shape = RoundedCornerShape(9.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Outlined.Calculate,
-                            contentDescription = "احسب الثمن",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-            } else {
-                Surface(
-                    modifier = Modifier
-                        .heightIn(min = 34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable(onClick = onOpenPricing),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.18f else 0.09f),
-                    border = BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.40f else 0.28f)
-                    ),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Calculate,
-                            contentDescription = "احسب الثمن",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Text(
-                            text = "احسب",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
-            }
-
-            IconButton(
-                onClick = onEditItem,
-                modifier = Modifier
-                    .size(32.dp)
-                    .testTag("market_edit_waiting_item_${item.id}")
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Edit,
-                    contentDescription = "تعديل ${item.name} أو نقله لبائع آخر",
-                    tint = mutedIconColor,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-
-            IconButton(
-                onClick = onDeleteItem,
-                modifier = Modifier
-                    .size(32.dp)
-                    .testTag("market_delete_waiting_item_${item.id}")
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.RemoveCircleOutline,
-                    contentDescription = "إزالة ${item.name} من القائمة",
-                    tint = mutedIconColor,
-                    modifier = Modifier.size(17.dp)
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun PurchasedMarketItemRow(
-    item: ShoppingItemEntity,
-    priceEvaluation: PriceEvaluation,
-    showRial: Boolean = true,
-    showPriceTrendBadge: Boolean = true,
-    onEditPricing: () -> Unit,
-    onEditItemDetails: () -> Unit = {},
-    onOpenPriceHistory: () -> Unit,
-    onUnmarkPurchased: () -> Unit
-) {
-    val calmChipBorder = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.72f))
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onEditPricing)
-            .padding(vertical = 8.dp)
-            .testTag("market_purchased_item_${item.id}"),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.CheckCircle,
-                    contentDescription = "تم الشراء",
-                    tint = MaterialTheme.colorScheme.tertiary,
-                    modifier = Modifier.size(19.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Text(
-                            text = item.name,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.align(Alignment.CenterVertically)
-                        )
-                        if (showPriceTrendBadge) {
-                            Box(modifier = Modifier.align(Alignment.CenterVertically)) {
-                                PriceTrendBadge(
-                                    evaluation = priceEvaluation,
-                                    onClick = onOpenPriceHistory
-                                )
-                            }
-                        }
-                    }
-                    Text(
-                        text = CurrencyFormatter.formatPurchaseDetails(item),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = CurrencyFormatter.formatDirhams(item.totalDirhams),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.tertiary,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    softWrap = false
-                )
-                if (showRial) {
-                    Text(
-                        text = CurrencyFormatter.formatRials(item.totalDirhams),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
-        }
-
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.End),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Surface(
-                modifier = Modifier
-                    .heightIn(min = 28.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onOpenPriceHistory),
-                color = MaterialTheme.colorScheme.surface,
-                border = calmChipBorder,
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.History,
-                        contentDescription = "سجل الأثمنة",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Spacer(modifier = Modifier.width(3.dp))
-                    Text(
-                        text = "السجل",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
-
-            Surface(
-                modifier = Modifier
-                    .heightIn(min = 28.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onEditItemDetails),
-                color = MaterialTheme.colorScheme.surface,
-                border = calmChipBorder,
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Storefront,
-                        contentDescription = "تعديل الغرض أو البائع",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Spacer(modifier = Modifier.width(3.dp))
-                    Text(
-                        text = "نقل/تعديل",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
-
-            Surface(
-                modifier = Modifier
-                    .heightIn(min = 28.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onEditPricing),
-                color = MaterialTheme.colorScheme.surface,
-                border = calmChipBorder,
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Edit,
-                        contentDescription = "تعديل السعر",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Spacer(modifier = Modifier.width(3.dp))
-                    Text(
-                        text = "تعديل الحساب",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
-
-            Surface(
-                modifier = Modifier
-                    .heightIn(min = 28.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onUnmarkPurchased)
-                    .testTag("unmark_purchased_${item.id}"),
-                color = MaterialTheme.colorScheme.error.copy(alpha = 0.06f),
-                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.28f)),
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Replay,
-                        contentDescription = "إرجاع للانتظار",
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Spacer(modifier = Modifier.width(3.dp))
-                    Text(
-                        text = "إرجاع للانتظار",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
-        }
     }
 }

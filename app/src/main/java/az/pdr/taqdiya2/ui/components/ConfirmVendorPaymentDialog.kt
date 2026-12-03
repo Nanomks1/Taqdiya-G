@@ -482,7 +482,7 @@ fun ConfirmVendorPaymentSheet(
             if (unpaidDiffDirhams > 0.009) {
                 // User paid LESS than required!
                 Text(
-                    text = "دفعت أقل بـ ${CurrencyFormatter.formatDirhams(unpaidDiffDirhams)} (${CurrencyFormatter.formatRials(unpaidDiffDirhams)}) — كيف نحسب الفرق؟",
+                    text = "دفعت أقل بـ ${CurrencyFormatter.formatDirhams(unpaidDiffDirhams)} (${CurrencyFormatter.formatRials(unpaidDiffDirhams)})، كيف نحسب الفرق؟",
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
@@ -516,7 +516,7 @@ fun ConfirmVendorPaymentSheet(
                 // User paid MORE than required (e.g. gave a 50 DH bill for 46.50 DH)
                 val extraPaidDirhams = abs(unpaidDiffDirhams)
                 Text(
-                    text = "أعطيت البائع زيادة ${CurrencyFormatter.formatDirhams(extraPaidDirhams)} (${CurrencyFormatter.formatRials(extraPaidDirhams)}) — هل بقي الصرف عنده؟",
+                    text = "أعطيت البائع زيادة ${CurrencyFormatter.formatDirhams(extraPaidDirhams)} (${CurrencyFormatter.formatRials(extraPaidDirhams)})، هل بقي الصرف عنده؟",
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold

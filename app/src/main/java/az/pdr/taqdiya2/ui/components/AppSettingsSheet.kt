@@ -192,8 +192,8 @@ fun AppSettingsSheet(
                 )
                 val normalizedPalette = if (settings.colorPalette == "VIBRANT_COBALT") "VIBRANT_COBALT" else "TERRACOTTA"
                 val palettes = listOf(
-                    Triple("TERRACOTTA", "زمرد وعنبر", Pair(androidx.compose.ui.graphics.Color(0xFF0A6847), androidx.compose.ui.graphics.Color(0xFFD97706))),
-                    Triple("VIBRANT_COBALT", "ياقوتي ومرجاني", Pair(androidx.compose.ui.graphics.Color(0xFF1E40AF), androidx.compose.ui.graphics.Color(0xFFEA580C)))
+                    Triple("TERRACOTTA", "زمرد وعنبر", Pair(androidx.compose.ui.graphics.Color(0xFF0A6847), androidx.compose.ui.graphics.Color(0xFFB45309))),
+                    Triple("VIBRANT_COBALT", "ياقوتي ومرجاني", Pair(androidx.compose.ui.graphics.Color(0xFF1E40AF), androidx.compose.ui.graphics.Color(0xFFC2410C)))
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -571,12 +571,12 @@ fun AppSettingsSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "عادي (Regular): مطيشة وبطاطا — 12.5 درهم (250 ريال)",
+                            text = "عادي (Regular): مطيشة وبطاطا: 12.5 درهم (250 ريال)",
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Normal),
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Text(
-                            text = "متوسط (Medium): زيت الزيتون وأتاي — 85 درهم (1700 ريال)",
+                            text = "متوسط (Medium): زيت الزيتون وأتاي: 85 درهم (1700 ريال)",
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
@@ -873,7 +873,7 @@ fun AppSettingsSheet(
                                     text = if (hasPin) {
                                         "الحماية مفعلة (يطلب رمزاً من 4 أرقام عند فتح التطبيق)"
                                     } else {
-                                        "غير مفعل حالياً — يفتح الكناش مباشرة بدون رمز"
+                                        "غير مفعل حالياً، يفتح الكناش مباشرة بدون رمز"
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (hasPin) {

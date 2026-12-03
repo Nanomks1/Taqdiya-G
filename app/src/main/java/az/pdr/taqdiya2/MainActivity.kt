@@ -21,26 +21,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Scale
-import androidx.compose.material.icons.outlined.Backup
-import androidx.compose.material.icons.outlined.Calculate
-import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.FactCheck
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.MenuBook
-import androidx.compose.material.icons.outlined.QueryStats
-import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Scale
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Storefront
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.HorizontalDivider
@@ -52,7 +40,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -87,7 +74,9 @@ import az.pdr.taqdiya2.ui.components.PassingExpenseSheet
 import az.pdr.taqdiya2.ui.components.PinLockScreen
 import az.pdr.taqdiya2.ui.components.PocketBudgetDialog
 import az.pdr.taqdiya2.ui.components.QuickAddPadSheet
+import az.pdr.taqdiya2.ui.components.ShareDialogTab
 import az.pdr.taqdiya2.ui.components.ShareListDialog
+import az.pdr.taqdiya2.ui.components.ToolsMenuDialog
 import az.pdr.taqdiya2.ui.components.TopPocketBar
 import az.pdr.taqdiya2.ui.components.TrashBinDialog
 import az.pdr.taqdiya2.ui.components.VendorManagerDialog
@@ -244,6 +233,7 @@ fun TaqdiyaApp(
     var showPriceTrackerDialog by rememberSaveable { mutableStateOf(false) }
     var showVendorManagerDialog by rememberSaveable { mutableStateOf(false) }
     var showShareDialog by rememberSaveable { mutableStateOf(false) }
+    var shareDialogStartsOnImport by rememberSaveable { mutableStateOf(false) }
     var showSettingsSheet by rememberSaveable { mutableStateOf(false) }
     var showMarketCalculatorSettingsSheet by rememberSaveable { mutableStateOf(false) }
     var showTrashBinDialog by rememberSaveable { mutableStateOf(false) }
@@ -455,6 +445,7 @@ fun TaqdiyaApp(
                 onEditBudgetClick = { showBudgetDialog = true },
                 onOpenToolsSheetClick = { showToolsMenuDialog = true },
                 onShareListClick = {
+                    shareDialogStartsOnImport = false
                     returnMenuAfterSubDialog = null
                     showShareDialog = true
                 }
@@ -604,6 +595,11 @@ fun TaqdiyaApp(
                             returnMenuAfterSubDialog = null
                             showVendorManagerDialog = true
                         },
+                        onOpenWhatsAppImportClick = {
+                            shareDialogStartsOnImport = true
+                            returnMenuAfterSubDialog = null
+                            showShareDialog = true
+                        },
                         modifier = Modifier.padding(innerPadding)
                     )
                 }
@@ -638,6 +634,8 @@ fun TaqdiyaApp(
                             returnMenuAfterSubDialog = null
                             showMarketCalculatorSettingsSheet = true
                         },
+                        onMoveMarketVendorOrder = viewModel::moveVendorOrder,
+                        onMoveShoppingItemToVendor = viewModel::moveShoppingItemToVendor,
                         onReturnToHomePrep = { selectedTab = 0 },
                         modifier = Modifier.padding(innerPadding)
                     )
@@ -657,6 +655,7 @@ fun TaqdiyaApp(
                         onFinishAndArchiveRound = viewModel::finishAndArchiveCurrentRound,
                         onLoadArchivedRoundItems = viewModel::loadArchivedRoundItems,
                         onDeleteArchivedRound = viewModel::deleteArchivedRound,
+                        onImportArchivedRound = viewModel::importFromArchivedRound,
                         modifier = Modifier.padding(innerPadding)
                     )
                 }
@@ -716,390 +715,54 @@ fun TaqdiyaApp(
     }
 
     if (showToolsMenuDialog) {
-        AlertDialog(
-            onDismissRequest = { showToolsMenuDialog = false },
-            containerColor = MaterialTheme.colorScheme.background,
-            title = {
-                Text(
-                    text = "أدوات الكناش والإدارة",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold
-                )
+        ToolsMenuDialog(
+            totalTrashCount = uiState.totalTrashCount,
+            onDismiss = { showToolsMenuDialog = false },
+            onOpenPriceTracker = {
+                showToolsMenuDialog = false
+                returnMenuAfterSubDialog = "TOOLS"
+                showPriceTrackerDialog = true
             },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable {
-                                showToolsMenuDialog = false
-                                returnMenuAfterSubDialog = "TOOLS"
-                                showPriceTrackerDialog = true
-                            }
-                            .testTag("menu_open_price_tracker_card"),
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(16.dp),
-                        shadowElevation = 2.dp
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.QueryStats,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.tertiary,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "كناش الأثمنة ومؤشر الغلاء والرخاء",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "تاريخ أثمنة السلع، مقارنة الرخاء والغلاء، وإضافة سعر يدوي",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable {
-                                showToolsMenuDialog = false
-                                returnMenuAfterSubDialog = "TOOLS"
-                                showMarketCalculatorSettingsSheet = true
-                            }
-                            .testTag("menu_open_market_calculator_settings_card"),
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(16.dp),
-                        shadowElevation = 2.dp
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Calculate,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "إعدادات السوق وحاسبة «احسب الثمن»",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "ربط المقادير بالتبويبات الثلاثة، إضافة وحذف الوحدات، وخيارات الحاسبة والسوق",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable {
-                                showToolsMenuDialog = false
-                                returnMenuAfterSubDialog = "TOOLS"
-                                showPassingExpenseSheet = true
-                            }
-                            .testTag("menu_open_passing_expense_card"),
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(16.dp),
-                        shadowElevation = 2.dp
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.ReceiptLong,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.secondary,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "+ تسجيل مصروف عابر",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "خبز، طاكسي، أكياس، أو أي مصروف سريع خارج البائعين",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable {
-                                showToolsMenuDialog = false
-                                returnMenuAfterSubDialog = "TOOLS"
-                                showDictionaryDialog = true
-                            }
-                            .testTag("menu_open_dictionary_card"),
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(16.dp),
-                        shadowElevation = 2.dp
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.MenuBook,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.secondary,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "قاموس الأغراض ودمج الأسماء",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "إعادة تسمية السلع أو دمج اسمين (مثل لوبيا ولوبيا بيضاء)",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable {
-                                showToolsMenuDialog = false
-                                returnMenuAfterSubDialog = "TOOLS"
-                                showVendorManagerDialog = true
-                            }
-                            .testTag("menu_open_vendors_card"),
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(16.dp),
-                        shadowElevation = 2.dp
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Storefront,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "إدارة قائمة البائعين",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "إضافة بائع جديد، تعديل الأسماء، أو تغيير الترتيب",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable {
-                                showToolsMenuDialog = false
-                                returnMenuAfterSubDialog = "TOOLS"
-                                showShareDialog = true
-                            }
-                            .testTag("menu_open_share_card"),
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(16.dp),
-                        shadowElevation = 2.dp
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Share,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.tertiary,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "مشاركة القائمة نصياً (واتساب)",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "إرسال قائمة النواقص كلها أو قائمة بائع محدد",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable {
-                                showToolsMenuDialog = false
-                                returnMenuAfterSubDialog = "TOOLS"
-                                showTrashBinDialog = true
-                            }
-                            .testTag("menu_open_trash_bin_card"),
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(16.dp),
-                        shadowElevation = 2.dp
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.DeleteSweep,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "سلة المحذوفات (${uiState.totalTrashCount})",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "استرجاع الأغراض والمصاريف والبائعين المحذوفين خلال 30 يوماً",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable {
-                                showToolsMenuDialog = false
-                                didOpenSettingsFromTools = true
-                                showSettingsSheet = true
-                            }
-                            .testTag("menu_open_settings_card"),
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(16.dp),
-                        shadowElevation = 2.dp
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Settings,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "الإعدادات والخصوصية والمظهر",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "الوضع النهاري/الليلي، تكبير الخط والأزرار، الريال، وعين الخصوصية والرمز السري",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable {
-                                showToolsMenuDialog = false
-                                returnMenuAfterSubDialog = "TOOLS"
-                                showBackupRestoreDialog = true
-                            }
-                            .testTag("menu_open_backup_restore_card"),
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(16.dp),
-                        shadowElevation = 2.dp
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Backup,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.secondary,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "النسخ الاحتياطي الشامل وودجت الشاشة",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "حفظ واسترجاع كامل الكناش (JSON) وتثبيت ودجت الشاشة الرئيسية",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
+            onOpenMarketCalculatorSettings = {
+                showToolsMenuDialog = false
+                returnMenuAfterSubDialog = "TOOLS"
+                showMarketCalculatorSettingsSheet = true
             },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showToolsMenuDialog = false }) {
-                    Text("إغلاق")
-                }
+            onOpenPassingExpense = {
+                showToolsMenuDialog = false
+                returnMenuAfterSubDialog = "TOOLS"
+                showPassingExpenseSheet = true
+            },
+            onOpenDictionary = {
+                showToolsMenuDialog = false
+                returnMenuAfterSubDialog = "TOOLS"
+                showDictionaryDialog = true
+            },
+            onOpenVendors = {
+                showToolsMenuDialog = false
+                returnMenuAfterSubDialog = "TOOLS"
+                showVendorManagerDialog = true
+            },
+            onOpenShare = {
+                showToolsMenuDialog = false
+                shareDialogStartsOnImport = false
+                returnMenuAfterSubDialog = "TOOLS"
+                showShareDialog = true
+            },
+            onOpenTrashBin = {
+                showToolsMenuDialog = false
+                returnMenuAfterSubDialog = "TOOLS"
+                showTrashBinDialog = true
+            },
+            onOpenSettings = {
+                showToolsMenuDialog = false
+                didOpenSettingsFromTools = true
+                showSettingsSheet = true
+            },
+            onOpenBackupRestore = {
+                showToolsMenuDialog = false
+                returnMenuAfterSubDialog = "TOOLS"
+                showBackupRestoreDialog = true
             }
         )
     }
@@ -1172,13 +835,16 @@ fun TaqdiyaApp(
         ShareListDialog(
             vendors = uiState.vendors,
             shoppingItems = uiState.shoppingItems,
+            dictionaryItems = uiState.dictionaryItems,
+            initialTab = if (shareDialogStartsOnImport) ShareDialogTab.IMPORT else ShareDialogTab.EXPORT,
             onDismiss = { closeSubDialogAndRestoreParent { showShareDialog = false } },
             onMessageCopied = { msg ->
                 coroutineScope.launch {
                     snackbarHostState.currentSnackbarData?.dismiss()
                     snackbarHostState.showSnackbar(msg, duration = SnackbarDuration.Short)
                 }
-            }
+            },
+            onImportCandidates = viewModel::importWhatsAppCandidates
         )
     }
 

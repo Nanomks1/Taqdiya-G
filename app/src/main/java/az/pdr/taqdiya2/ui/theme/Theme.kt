@@ -184,50 +184,6 @@ private val TerracottaDarkColorScheme = darkColorScheme(
     outline = WarmOutlineDark
 )
 
-private val CalmSageLightColorScheme = lightColorScheme(
-    primary = SagePrimaryLight,
-    onPrimary = OnSagePrimaryLight,
-    primaryContainer = SageContainerLight,
-    onPrimaryContainer = OnSageContainerLight,
-    secondary = SageSecondaryLight,
-    onSecondary = OnSageSecondaryLight,
-    secondaryContainer = SageSecondaryContainerLight,
-    onSecondaryContainer = OnSageSecondaryContainerLight,
-    tertiary = SageTertiaryLight,
-    onTertiary = OnSageTertiaryLight,
-    tertiaryContainer = SageTertiaryContainerLight,
-    onTertiaryContainer = OnSageTertiaryContainerLight,
-    background = SageBackgroundLight,
-    onBackground = OnSageBackgroundLight,
-    surface = SageSurfaceLight,
-    onSurface = OnSageSurfaceLight,
-    surfaceVariant = SageSurfaceVariantLight,
-    onSurfaceVariant = OnSageSurfaceVariantLight,
-    outline = SageOutlineLight
-)
-
-private val CalmSageDarkColorScheme = darkColorScheme(
-    primary = SagePrimaryDark,
-    onPrimary = OnSagePrimaryDark,
-    primaryContainer = SageContainerDark,
-    onPrimaryContainer = OnSageContainerDark,
-    secondary = SageSecondaryDark,
-    onSecondary = OnSageSecondaryDark,
-    secondaryContainer = SageSecondaryContainerDark,
-    onSecondaryContainer = OnSageSecondaryContainerDark,
-    tertiary = SageTertiaryDark,
-    onTertiary = OnSageTertiaryDark,
-    tertiaryContainer = SageTertiaryContainerDark,
-    onTertiaryContainer = OnSageTertiaryContainerDark,
-    background = SageBackgroundDark,
-    onBackground = OnSageBackgroundDark,
-    surface = SageSurfaceDark,
-    onSurface = OnSageSurfaceDark,
-    surfaceVariant = SageSurfaceVariantDark,
-    onSurfaceVariant = OnSageSurfaceVariantDark,
-    outline = SageOutlineDark
-)
-
 private val VibrantCobaltLightColorScheme = lightColorScheme(
     primary = CobaltPrimaryLight,
     onPrimary = OnCobaltPrimaryLight,
@@ -270,50 +226,6 @@ private val VibrantCobaltDarkColorScheme = darkColorScheme(
     surfaceVariant = CobaltSurfaceVariantDark,
     onSurfaceVariant = OnCobaltSurfaceVariantDark,
     outline = CobaltOutlineDark
-)
-
-private val RoyalPlumLightColorScheme = lightColorScheme(
-    primary = PlumPrimaryLight,
-    onPrimary = OnPlumPrimaryLight,
-    primaryContainer = PlumContainerLight,
-    onPrimaryContainer = OnPlumContainerLight,
-    secondary = PlumSecondaryLight,
-    onSecondary = OnPlumSecondaryLight,
-    secondaryContainer = PlumSecondaryContainerLight,
-    onSecondaryContainer = OnPlumSecondaryContainerLight,
-    tertiary = PlumTertiaryLight,
-    onTertiary = OnPlumTertiaryLight,
-    tertiaryContainer = PlumTertiaryContainerLight,
-    onTertiaryContainer = OnPlumTertiaryContainerLight,
-    background = PlumBackgroundLight,
-    onBackground = OnPlumBackgroundLight,
-    surface = PlumSurfaceLight,
-    onSurface = OnPlumSurfaceLight,
-    surfaceVariant = PlumSurfaceVariantLight,
-    onSurfaceVariant = OnPlumSurfaceVariantLight,
-    outline = PlumOutlineLight
-)
-
-private val RoyalPlumDarkColorScheme = darkColorScheme(
-    primary = PlumPrimaryDark,
-    onPrimary = OnPlumPrimaryDark,
-    primaryContainer = PlumContainerDark,
-    onPrimaryContainer = OnPlumContainerDark,
-    secondary = PlumSecondaryDark,
-    onSecondary = OnPlumSecondaryDark,
-    secondaryContainer = PlumSecondaryContainerDark,
-    onSecondaryContainer = OnPlumSecondaryContainerDark,
-    tertiary = PlumTertiaryDark,
-    onTertiary = OnPlumTertiaryDark,
-    tertiaryContainer = PlumTertiaryContainerDark,
-    onTertiaryContainer = OnPlumTertiaryContainerDark,
-    background = PlumBackgroundDark,
-    onBackground = OnPlumBackgroundDark,
-    surface = PlumSurfaceDark,
-    onSurface = OnPlumSurfaceDark,
-    surfaceVariant = PlumSurfaceVariantDark,
-    onSurfaceVariant = OnPlumSurfaceVariantDark,
-    outline = PlumOutlineDark
 )
 
 fun resolveColorScheme(colorPalette: String, darkTheme: Boolean): ColorScheme {

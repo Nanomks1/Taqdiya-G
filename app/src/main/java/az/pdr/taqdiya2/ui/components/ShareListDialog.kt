@@ -8,6 +8,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,12 +23,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +46,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -50,18 +58,30 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import az.pdr.taqdiya2.data.local.DictionaryItemEntity
 import az.pdr.taqdiya2.data.local.ShoppingItemEntity
 import az.pdr.taqdiya2.data.local.VendorEntity
 import az.pdr.taqdiya2.util.CurrencyFormatter
+import az.pdr.taqdiya2.util.ParsedWhatsAppCandidate
+import az.pdr.taqdiya2.util.WhatsAppListParser
+
+enum class ShareDialogTab {
+    EXPORT,
+    IMPORT
+}
 
 @Composable
 fun ShareListDialog(
     vendors: List<VendorEntity>,
     shoppingItems: List<ShoppingItemEntity>,
+    dictionaryItems: List<DictionaryItemEntity> = emptyList(),
+    initialTab: ShareDialogTab = ShareDialogTab.EXPORT,
     onDismiss: () -> Unit,
-    onMessageCopied: (String) -> Unit
+    onMessageCopied: (String) -> Unit,
+    onImportCandidates: (List<ParsedWhatsAppCandidate>) -> Unit = {}
 ) {
     val context = LocalContext.current
+    var activeTab by remember(initialTab) { mutableStateOf(initialTab) }
     var selectedVendorId by remember { mutableStateOf<Long?>(null) }
 
     val activeMissingItems = remember(shoppingItems) {
@@ -104,11 +124,42 @@ fun ShareListDialog(
         vendors.associateBy { it.id }
     }
 
+    // Import tab state
+    var importRawText by remember { mutableStateOf("") }
+    val parsedCandidates = remember(importRawText, vendors, dictionaryItems, activeMissingItems) {
+        WhatsAppListParser.parse(
+            rawText = importRawText,
+            vendors = vendors,
+            dictionaryItems = dictionaryItems,
+            existingActiveItems = activeMissingItems
+        )
+    }
+    val importSelectionMap = remember { mutableStateMapOf<String, Boolean>() }
+    val importVendorOverrideMap = remember { mutableStateMapOf<String, Long>() }
+
+    LaunchedEffect(parsedCandidates) {
+        val validKeys = parsedCandidates.map { it.key }.toSet()
+        importSelectionMap.keys.retainAll(validKeys)
+        importVendorOverrideMap.keys.retainAll(validKeys)
+        parsedCandidates.forEach { candidate ->
+            if (!importSelectionMap.containsKey(candidate.key)) {
+                importSelectionMap[candidate.key] = !candidate.alreadyInRound || candidate.note.isNotBlank()
+            }
+            if (!importVendorOverrideMap.containsKey(candidate.key)) {
+                importVendorOverrideMap[candidate.key] = candidate.suggestedVendorId
+            }
+        }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "مشاركة قائمة النواقص نصياً",
+                text = if (activeTab == ShareDialogTab.EXPORT) {
+                    "مشاركة قائمة النواقص نصياً"
+                } else {
+                    "استيراد قائمة من نص أو واتساب"
+                },
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -119,262 +170,580 @@ fun ShareListDialog(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
             ) {
-                Text(
-                    text = "حدد الأغراض التي تريد إرسالها، ويمكنك تعديل نص الرسالة بحرية قبل المشاركة:",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // 1. Vendor Filter Strip
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                // Segmented Mode Tabs: إرسال | استيراد
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    FilterChip(
-                        selected = selectedVendorId == null,
-                        onClick = {
-                            selectedVendorId = null
-                            isTextManuallyEdited = false
-                        },
-                        label = { Text("القائمة كاملة") }
-                    )
-                    vendorsWithItems.forEach { vendor ->
-                        FilterChip(
-                            selected = selectedVendorId == vendor.id,
-                            onClick = {
-                                selectedVendorId = vendor.id
-                                isTextManuallyEdited = false
-                            },
-                            label = { Text(vendor.name) }
-                        )
-                    }
-                }
-
-                // 2. Selective Item Checkboxes
-                if (visibleItemsForVendor.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    val allVisibleSelected = visibleItemsForVendor.all { checkedItemIds.contains(it.id) }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "الأغراض المحددة (${visibleItemsForVendor.count { checkedItemIds.contains(it.id) }} من ${visibleItemsForVendor.size}):",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = if (allVisibleSelected) "إلغاء تحديد الكل" else "تحديد الكل",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.secondary,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable {
-                                    val visibleIds = visibleItemsForVendor.map { it.id }.toSet()
-                                    checkedItemIds = if (allVisibleSelected) {
-                                        checkedItemIds - visibleIds
-                                    } else {
-                                        checkedItemIds + visibleIds
-                                    }
-                                    isTextManuallyEdited = false
-                                }
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                                .testTag("share_toggle_all_items_button")
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    Surface(
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 76.dp, max = 165.dp)
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Column(
+                        val isExport = activeTab == ShareDialogTab.EXPORT
+                        Surface(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .verticalScroll(rememberScrollState())
-                                .padding(vertical = 4.dp)
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { activeTab = ShareDialogTab.EXPORT }
+                                .testTag("share_tab_export"),
+                            color = if (isExport) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(10.dp)
                         ) {
-                            visibleItemsForVendor.forEach { item ->
-                                val isChecked = checkedItemIds.contains(item.id)
-                                val vName = vendorMap[item.vendorId]?.name
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            checkedItemIds = if (isChecked) {
-                                                checkedItemIds - item.id
-                                            } else {
-                                                checkedItemIds + item.id
-                                            }
-                                            isTextManuallyEdited = false
-                                        }
-                                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Checkbox(
-                                        checked = isChecked,
-                                        onCheckedChange = { checked ->
-                                            checkedItemIds = if (checked) {
-                                                checkedItemIds + item.id
-                                            } else {
-                                                checkedItemIds - item.id
-                                            }
-                                            isTextManuallyEdited = false
-                                        }
-                                    )
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = if (item.note.isNotBlank()) "${item.name} (${item.note})" else item.name,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        if (selectedVendorId == null && vName != null) {
-                                            Text(
-                                                text = vName,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                            Text(
+                                text = "إرسال قائمة",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isExport) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 8.dp),
+                                maxLines = 1
+                            )
+                        }
+
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { activeTab = ShareDialogTab.IMPORT }
+                                .testTag("share_tab_import"),
+                            color = if (!isExport) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(
+                                text = "استيراد نص",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = if (!isExport) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 8.dp),
+                                maxLines = 1
+                            )
                         }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // 3. Editable Share Message Text Field
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                if (activeTab == ShareDialogTab.EXPORT) {
                     Text(
-                        text = "نص الرسالة (قابل للتعديل):",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
+                        text = "حدد الأغراض التي تريد إرسالها، ويمكنك تعديل نص الرسالة بحرية قبل المشاركة:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    if (isTextManuallyEdited) {
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable {
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // 1. Vendor Filter Strip
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = selectedVendorId == null,
+                            onClick = {
+                                selectedVendorId = null
+                                isTextManuallyEdited = false
+                            },
+                            label = { Text("القائمة كاملة") }
+                        )
+                        vendorsWithItems.forEach { vendor ->
+                            FilterChip(
+                                selected = selectedVendorId == vendor.id,
+                                onClick = {
+                                    selectedVendorId = vendor.id
                                     isTextManuallyEdited = false
-                                    editableText = autoFormattedText
-                                }
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Refresh,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.secondary,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "إعادة توليد النص",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.secondary,
-                                fontWeight = FontWeight.Bold
+                                },
+                                label = { Text(vendor.name) }
                             )
                         }
                     }
-                }
 
-                Spacer(modifier = Modifier.height(6.dp))
+                    // 2. Selective Item Checkboxes
+                    if (visibleItemsForVendor.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(8.dp))
 
-                OutlinedTextField(
-                    value = editableText,
-                    onValueChange = {
-                        editableText = it
-                        isTextManuallyEdited = true
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    minLines = 4,
-                    maxLines = 7,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("editable_share_message_input")
-                )
+                        val allVisibleSelected = visibleItemsForVendor.all { checkedItemIds.contains(it.id) }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "الأغراض المحددة (${visibleItemsForVendor.count { checkedItemIds.contains(it.id) }} من ${visibleItemsForVendor.size}):",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (allVisibleSelected) "إلغاء تحديد الكل" else "تحديد الكل",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.secondary,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        val visibleIds = visibleItemsForVendor.map { it.id }.toSet()
+                                        checkedItemIds = if (allVisibleSelected) {
+                                            checkedItemIds - visibleIds
+                                        } else {
+                                            checkedItemIds + visibleIds
+                                        }
+                                        isTextManuallyEdited = false
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .testTag("share_toggle_all_items_button")
+                            )
+                        }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(4.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = {
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            val clip = ClipData.newPlainText("قائمة التقدية", editableText)
-                            clipboard.setPrimaryClip(clip)
-                            onMessageCopied("تم نسخ قائمة التقدية للحافظة")
-                            onDismiss()
-                        },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("copy_share_text_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.ContentCopy,
-                            contentDescription = "نسخ النص",
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "نسخ النص",
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                        Surface(
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 76.dp, max = 165.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(vertical = 4.dp)
+                            ) {
+                                visibleItemsForVendor.forEach { item ->
+                                    val isChecked = checkedItemIds.contains(item.id)
+                                    val vName = vendorMap[item.vendorId]?.name
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                checkedItemIds = if (isChecked) {
+                                                    checkedItemIds - item.id
+                                                } else {
+                                                    checkedItemIds + item.id
+                                                }
+                                                isTextManuallyEdited = false
+                                            }
+                                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Checkbox(
+                                            checked = isChecked,
+                                            onCheckedChange = { checked ->
+                                                checkedItemIds = if (checked) {
+                                                    checkedItemIds + item.id
+                                                } else {
+                                                    checkedItemIds - item.id
+                                                }
+                                                isTextManuallyEdited = false
+                                            }
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = if (item.note.isNotBlank()) "${item.name} (${item.note})" else item.name,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            if (selectedVendorId == null && vName != null) {
+                                                Text(
+                                                    text = vName,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
 
-                    Button(
-                        onClick = {
-                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, editableText)
-                            }
-                            val shareIntent = Intent.createChooser(sendIntent, "مشاركة قائمة التقدية عبر")
-                            context.startActivity(shareIntent)
-                            onDismiss()
-                        },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("send_whatsapp_share_button")
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // 3. Editable Share Message Text Field
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Share,
-                            contentDescription = "إرسال عبر واتساب",
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "مشاركة / واتساب",
-                            maxLines = 1,
-                            softWrap = false
+                            text = "نص الرسالة (قابل للتعديل):",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (isTextManuallyEdited) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        isTextManuallyEdited = false
+                                        editableText = autoFormattedText
+                                    }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Refresh,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "إعادة توليد النص",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    OutlinedTextField(
+                        value = editableText,
+                        onValueChange = {
+                            editableText = it
+                            isTextManuallyEdited = true
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        minLines = 4,
+                        maxLines = 7,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("editable_share_message_input")
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                val clip = ClipData.newPlainText("قائمة التقدية", editableText)
+                                clipboard.setPrimaryClip(clip)
+                                onMessageCopied("تم نسخ قائمة التقدية للحافظة")
+                                onDismiss()
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("copy_share_text_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.ContentCopy,
+                                contentDescription = "نسخ النص",
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "نسخ النص",
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+
+                        Button(
+                            onClick = {
+                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, editableText)
+                                }
+                                val shareIntent = Intent.createChooser(sendIntent, "مشاركة قائمة التقدية عبر")
+                                context.startActivity(shareIntent)
+                                onDismiss()
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("send_whatsapp_share_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Share,
+                                contentDescription = "إرسال عبر واتساب",
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "مشاركة / واتساب",
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        text = "الصق رسالة النواقص (سطر لكل غرض أو مفصولة بفواصل مثل: 2 كيلو بطاطا، نعناع 5 دراهم) وسيتم توزيعها تلقائياً:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                val clipText = clipboard.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                                if (clipText.isNotBlank()) {
+                                    importRawText = clipText
+                                } else {
+                                    onMessageCopied("الحافظة فارغة حالياً")
+                                }
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("paste_clipboard_whatsapp_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.ContentPaste,
+                                contentDescription = "لصق من الحافظة",
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("لصق من الحافظة", maxLines = 1, softWrap = false)
+                        }
+
+                        if (importRawText.isNotBlank()) {
+                            OutlinedButton(
+                                onClick = { importRawText = "" },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Clear,
+                                    contentDescription = "مسح النص",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("مسح", maxLines = 1)
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    OutlinedTextField(
+                        value = importRawText,
+                        onValueChange = { importRawText = it },
+                        placeholder = {
+                            Text("مثال:\n2 كيلو مطيشة\nنص كيلو عدس، نعناع 5 دراهم\nبلاطو بيض")
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        minLines = 3,
+                        maxLines = 6,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("whatsapp_import_text_input")
+                    )
+
+                    if (parsedCandidates.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        val selectedCount = parsedCandidates.count { importSelectionMap[it.key] == true }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "الأغراض المستخرجة (${selectedCount} من ${parsedCandidates.size}):",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            val allChecked = selectedCount == parsedCandidates.size
+                            Text(
+                                text = if (allChecked) "إلغاء الكل" else "تحديد الكل",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.secondary,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        val nextVal = !allChecked
+                                        parsedCandidates.forEach { importSelectionMap[it.key] = nextVal }
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        Surface(
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 72.dp, max = 210.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(vertical = 4.dp)
+                            ) {
+                                parsedCandidates.forEach { candidate ->
+                                    val isSelected = importSelectionMap[candidate.key] == true
+                                    val currentVendorId = importVendorOverrideMap[candidate.key]
+                                        ?: candidate.suggestedVendorId
+                                    val vendorName = vendorMap[currentVendorId]?.name ?: "البائع"
+                                    var vendorMenuOpen by remember(candidate.key) { mutableStateOf(false) }
+
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { importSelectionMap[candidate.key] = !isSelected }
+                                            .padding(horizontal = 6.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Checkbox(
+                                            checked = isSelected,
+                                            onCheckedChange = { checked ->
+                                                importSelectionMap[candidate.key] = checked
+                                            }
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                            ) {
+                                                Text(
+                                                    text = if (candidate.note.isNotBlank()) {
+                                                        "${candidate.name} (${candidate.note})"
+                                                    } else {
+                                                        candidate.name
+                                                    },
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f, fill = false)
+                                                )
+                                                if (candidate.alreadyInRound) {
+                                                    Surface(
+                                                        color = MaterialTheme.colorScheme.secondaryContainer,
+                                                        shape = RoundedCornerShape(6.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = "موجود",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            Box {
+                                                Surface(
+                                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    modifier = Modifier
+                                                        .padding(top = 2.dp)
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .clickable { vendorMenuOpen = true }
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Text(
+                                                            text = vendorName,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.primary,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        Icon(
+                                                            imageVector = Icons.Outlined.ArrowDropDown,
+                                                            contentDescription = "تغيير البائع",
+                                                            tint = MaterialTheme.colorScheme.primary,
+                                                            modifier = Modifier.size(16.dp)
+                                                        )
+                                                    }
+                                                }
+                                                DropdownMenu(
+                                                    expanded = vendorMenuOpen,
+                                                    onDismissRequest = { vendorMenuOpen = false }
+                                                ) {
+                                                    vendors.forEach { v ->
+                                                        DropdownMenuItem(
+                                                            text = { Text(v.name) },
+                                                            onClick = {
+                                                                importVendorOverrideMap[candidate.key] = v.id
+                                                                vendorMenuOpen = false
+                                                            }
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Button(
+                            onClick = {
+                                val chosen = parsedCandidates.mapNotNull { candidate ->
+                                    if (importSelectionMap[candidate.key] == true) {
+                                        candidate.copy(
+                                            suggestedVendorId = importVendorOverrideMap[candidate.key]
+                                                ?: candidate.suggestedVendorId
+                                        )
+                                    } else {
+                                        null
+                                    }
+                                }
+                                if (chosen.isNotEmpty()) {
+                                    onImportCandidates(chosen)
+                                    onDismiss()
+                                }
+                            },
+                            enabled = selectedCount > 0,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("confirm_whatsapp_import_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Download,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "إضافة المحدد ($selectedCount)",
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    } else if (importRawText.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = "لم يتم التعرف على أغراض واضحة في النص المدخل.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
                         )
                     }
                 }
@@ -388,4 +757,3 @@ fun ShareListDialog(
         }
     )
 }
-

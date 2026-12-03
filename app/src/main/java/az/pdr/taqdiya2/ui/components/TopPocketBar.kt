@@ -117,7 +117,6 @@ fun TopPocketBar(
                         modifier = Modifier
                             .heightIn(min = 30.dp)
                             .tactilePressScale()
-                            .ambientCardShadow(shape = pillShape, elevation = 1.dp)
                             .clip(pillShape)
                             .clickable(onClick = onShareListClick)
                             .testTag("share_list_button"),
@@ -151,7 +150,6 @@ fun TopPocketBar(
                         modifier = Modifier
                             .heightIn(min = 30.dp)
                             .tactilePressScale()
-                            .ambientCardShadow(shape = pillShape, elevation = 1.dp)
                             .clip(pillShape)
                             .clickable(onClick = onOpenToolsSheetClick)
                             .testTag("open_tools_button"),
@@ -185,7 +183,6 @@ fun TopPocketBar(
                         modifier = Modifier
                             .size(30.dp)
                             .tactilePressScale()
-                            .ambientCardShadow(shape = pillShape, elevation = 1.dp)
                             .clip(pillShape)
                             .clickable(onClick = onOpenSettingsClick)
                             .testTag("open_settings_button"),

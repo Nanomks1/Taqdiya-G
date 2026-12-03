@@ -11,8 +11,12 @@ import az.pdr.taqdiya2.data.local.ShoppingItemEntity
 import az.pdr.taqdiya2.data.local.ShoppingRoundEntity
 import az.pdr.taqdiya2.data.local.VendorEntity
 import az.pdr.taqdiya2.data.local.VendorPaymentEntity
+import az.pdr.taqdiya2.data.repository.BatchImportEntry
 import az.pdr.taqdiya2.data.repository.TaqdiyaRepository
 import az.pdr.taqdiya2.util.CurrencyFormatter
+import az.pdr.taqdiya2.util.ParsedWhatsAppCandidate
+import az.pdr.taqdiya2.util.PendingCostEstimator
+import az.pdr.taqdiya2.util.PendingRoundEstimate
 import az.pdr.taqdiya2.util.PinSecurityUtil
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -109,6 +113,23 @@ sealed class UndoAction(val message: String) {
         val previousPayment: VendorPaymentEntity?,
         val previousPurchasedItems: List<ShoppingItemEntity>
     ) : UndoAction("تم إلغاء وتصفير حساب «$vendorName»")
+
+    data class MergedDuplicateItem(
+        val previousSnapshot: ShoppingItemEntity,
+        val itemName: String
+    ) : UndoAction("«$itemName» موجود مسبقاً وتم تحديثه")
+
+    data class MovedItemVendor(
+        val previousSnapshot: ShoppingItemEntity,
+        val itemName: String,
+        val newVendorName: String
+    ) : UndoAction("تم نقل «$itemName» إلى «$newVendorName»")
+
+    data class ImportedItemsBatch(
+        val createdItemIds: List<Long>,
+        val updatedPreviousSnapshots: List<ShoppingItemEntity>,
+        val summaryMessage: String
+    ) : UndoAction(summaryMessage)
 }
 
 data class HomePrepUiState(
@@ -135,6 +156,7 @@ data class HomePrepUiState(
     val lastTouchedItemId: Long? = null,
     val selectedMarketVendorId: Long? = null,
     val keepScreenAwakeInMarket: Boolean = true,
+    val pendingCostEstimate: PendingRoundEstimate = PendingRoundEstimate(0.0, 0, 0, emptyMap()),
     val activeUndo: UndoAction? = null
 ) {
     val totalTrashCount: Int
@@ -340,6 +362,14 @@ class HomePrepViewModel(
         val hasPin = settingsAndTrash.appSettings.pinCode.isNotBlank()
         val isLocked = hasPin && (!draft.isSessionPinUnlocked || draft.isManualPinLockRequested)
 
+        val pendingItems = roundItems.filter { !it.isPurchased && !it.isDeleted }
+        val pendingCostEstimate = PendingCostEstimator.estimatePendingRound(
+            pendingItems = pendingItems,
+            priceHistory = ledger.allPriceHistory,
+            dictionaryItems = dictItems,
+            settings = settingsAndTrash.appSettings
+        )
+
         HomePrepUiState(
             isLoading = false,
             activeRound = round,
@@ -364,6 +394,7 @@ class HomePrepViewModel(
             lastTouchedItemId = validLastTouchedId,
             selectedMarketVendorId = resolvedMarketVendorId,
             keepScreenAwakeInMarket = draft.keepScreenAwakeInMarket,
+            pendingCostEstimate = pendingCostEstimate,
             activeUndo = draft.activeUndo
         )
     }.stateIn(
@@ -719,7 +750,7 @@ class HomePrepViewModel(
         val vendorId = state.selectedVendorIdForInput ?: state.vendors.firstOrNull()?.id ?: return
 
         viewModelScope.launch {
-            val created = repository.addShoppingItemAndLearn(
+            val result = repository.addOrMergeShoppingItemAndLearn(
                 roundId = roundId,
                 name = name,
                 note = cleanNote,
@@ -731,8 +762,133 @@ class HomePrepViewModel(
                 itemNoteInput = "",
                 autoMatchedVendorName = null,
                 isVendorManuallyOverridden = false,
-                lastTouchedItemId = if (cleanNote.isNotEmpty()) null else created.id,
+                lastTouchedItemId = if (cleanNote.isNotEmpty()) null else result.item.id,
                 selectedMarketVendorId = vendorId
+            )
+            if (result.wasMergedWithExisting && result.previousSnapshot != null) {
+                val prev = result.previousSnapshot
+                val changed = prev.note != result.item.note || prev.vendorId != result.item.vendorId
+                if (changed) {
+                    pushUndoAction(
+                        UndoAction.MergedDuplicateItem(
+                            previousSnapshot = prev,
+                            itemName = result.item.name
+                        )
+                    )
+                } else {
+                    _statusMessages.tryEmit("«${result.item.name}» موجود مسبقاً في قائمة اليوم")
+                }
+            }
+        }
+    }
+
+    fun importWhatsAppCandidates(candidates: List<ParsedWhatsAppCandidate>) {
+        val state = uiState.value
+        val roundId = state.activeRound?.id ?: return
+        if (candidates.isEmpty()) return
+        val fallbackVendorId = state.vendors.firstOrNull()?.id ?: return
+        val validVendorIds = state.vendors.map { it.id }.toSet()
+
+        val entries = candidates.map { candidate ->
+            BatchImportEntry(
+                name = candidate.name,
+                note = candidate.note,
+                vendorId = if (candidate.suggestedVendorId in validVendorIds) {
+                    candidate.suggestedVendorId
+                } else {
+                    fallbackVendorId
+                }
+            )
+        }
+
+        viewModelScope.launch {
+            val result = repository.importItemsBatch(
+                roundId = roundId,
+                entries = entries,
+                updateEmptyNotesOnDuplicate = true
+            )
+            emitBatchImportFeedback(result, "من القائمة الملصقة")
+        }
+    }
+
+    fun importFromArchivedRound(roundId: Long, includeUnpurchasedInArchive: Boolean) {
+        val state = uiState.value
+        val activeRoundId = state.activeRound?.id ?: return
+        val fallbackVendorId = state.vendors.firstOrNull()?.id ?: return
+        val validVendorIds = state.vendors.map { it.id }.toSet()
+
+        viewModelScope.launch {
+            val archiveItems = repository.getItemsForRoundOnce(roundId)
+                .filter { !it.isDeleted && (includeUnpurchasedInArchive || it.isPurchased) }
+            if (archiveItems.isEmpty()) {
+                _statusMessages.tryEmit("لا توجد أغراض قابلة للاستيراد في هذه الجولة")
+                return@launch
+            }
+            val entries = archiveItems.map { item ->
+                BatchImportEntry(
+                    name = item.name,
+                    note = item.note,
+                    vendorId = if (item.vendorId in validVendorIds) item.vendorId else fallbackVendorId,
+                    fallbackPurchaseMode = item.purchaseMode
+                )
+            }
+            val result = repository.importItemsBatch(
+                roundId = activeRoundId,
+                entries = entries,
+                updateEmptyNotesOnDuplicate = true
+            )
+            emitBatchImportFeedback(result, "من الأرشيف")
+        }
+    }
+
+    private fun emitBatchImportFeedback(
+        result: az.pdr.taqdiya2.data.repository.BatchImportResult,
+        sourceSuffix: String
+    ) {
+        val addedCount = result.createdItems.size
+        val updatedCount = result.updatedPreviousSnapshots.size
+        val skippedCount = result.skippedDuplicatesCount
+        if (addedCount == 0 && updatedCount == 0) {
+            if (skippedCount > 0) {
+                _statusMessages.tryEmit("كل الأغراض المحددة موجودة مسبقاً في قائمة اليوم")
+            }
+            return
+        }
+        val parts = buildList {
+            if (addedCount > 0) add("تمت إضافة ${CurrencyFormatter.formatItemsCount(addedCount)} $sourceSuffix")
+            if (updatedCount > 0) add("تحديث ملاحظة $updatedCount")
+            if (skippedCount > 0) add("تجاوز $skippedCount مكرر")
+        }
+        val summary = parts.joinToString(" • ")
+        pushUndoAction(
+            UndoAction.ImportedItemsBatch(
+                createdItemIds = result.createdItems.map { it.id },
+                updatedPreviousSnapshots = result.updatedPreviousSnapshots,
+                summaryMessage = summary
+            )
+        )
+    }
+
+    fun moveShoppingItemToVendor(
+        item: ShoppingItemEntity,
+        newVendorId: Long,
+        alsoSetAsDefaultVendor: Boolean = false
+    ) {
+        if (item.vendorId == newVendorId) return
+        val newVendorName = uiState.value.vendors.firstOrNull { it.id == newVendorId }?.name ?: "البائع"
+        val prevSnapshot = item.copy()
+        viewModelScope.launch {
+            repository.moveShoppingItemToVendor(
+                item = item,
+                newVendorId = newVendorId,
+                alsoSetAsDefaultVendor = alsoSetAsDefaultVendor
+            )
+            pushUndoAction(
+                UndoAction.MovedItemVendor(
+                    previousSnapshot = prevSnapshot,
+                    itemName = item.name,
+                    newVendorName = newVendorName
+                )
             )
         }
     }
@@ -898,9 +1054,9 @@ class HomePrepViewModel(
         }
     }
 
-    fun moveVendorOrder(vendorId: Long, moveUp: Boolean) {
+    fun moveVendorOrder(vendorId: Long, moveUp: Boolean, scopedVendorIds: List<Long>? = null) {
         viewModelScope.launch {
-            repository.moveVendorOrder(vendorId, moveUp)
+            repository.moveVendorOrder(vendorId, moveUp, scopedVendorIds)
         }
     }
 
@@ -1123,6 +1279,26 @@ class HomePrepViewModel(
                         )
                     }
                     _statusMessages.tryEmit("تمت استعادة حساب القفة والدفع عند «${action.vendorName}»")
+                }
+
+                is UndoAction.MergedDuplicateItem -> {
+                    repository.updateShoppingItem(action.previousSnapshot)
+                    _statusMessages.tryEmit("تمت استعادة الحالة السابقة لـ «${action.itemName}»")
+                }
+
+                is UndoAction.MovedItemVendor -> {
+                    repository.updateShoppingItem(action.previousSnapshot)
+                    _statusMessages.tryEmit("تمت إعادة «${action.itemName}» إلى بائعه السابق")
+                }
+
+                is UndoAction.ImportedItemsBatch -> {
+                    action.createdItemIds.forEach { id ->
+                        repository.permanentlyDeleteShoppingItem(id)
+                    }
+                    action.updatedPreviousSnapshots.forEach { prev ->
+                        repository.updateShoppingItem(prev)
+                    }
+                    _statusMessages.tryEmit("تم التراجع عن الاستيراد وإرجاع القائمة كما كانت")
                 }
             }
         }

@@ -15,6 +15,25 @@ import az.pdr.taqdiya2.util.FullBackupPayload
 import az.pdr.taqdiya2.util.PinSecurityUtil
 import kotlinx.coroutines.flow.Flow
 
+data class AddOrMergeItemResult(
+    val item: ShoppingItemEntity,
+    val wasMergedWithExisting: Boolean,
+    val previousSnapshot: ShoppingItemEntity? = null
+)
+
+data class BatchImportEntry(
+    val name: String,
+    val note: String,
+    val vendorId: Long,
+    val fallbackPurchaseMode: String = "WEIGHT"
+)
+
+data class BatchImportResult(
+    val createdItems: List<ShoppingItemEntity>,
+    val updatedPreviousSnapshots: List<ShoppingItemEntity>,
+    val skippedDuplicatesCount: Int
+)
+
 class TaqdiyaRepository(
     private val dao: TaqdiyaDao,
     private val onAutoBackupSnapshot: (suspend (String) -> Unit)? = null
@@ -472,6 +491,15 @@ class TaqdiyaRepository(
         note: String,
         vendorId: Long
     ): ShoppingItemEntity {
+        return addOrMergeShoppingItemAndLearn(roundId, name, note, vendorId).item
+    }
+
+    suspend fun addOrMergeShoppingItemAndLearn(
+        roundId: Long,
+        name: String,
+        note: String,
+        vendorId: Long
+    ): AddOrMergeItemResult {
         val cleanName = name.trim()
         val cleanNote = note.trim()
         val normalized = CurrencyFormatter.normalizeArabicName(cleanName)
@@ -520,6 +548,7 @@ class TaqdiyaRepository(
                 CurrencyFormatter.normalizeArabicName(it.name) == normalized
         }
         if (existingUnpurchased != null) {
+            val previousSnapshot = existingUnpurchased.copy()
             val effectiveNote = if (cleanNote.isNotBlank()) cleanNote else existingUnpurchased.note
             val mergedIntent = CurrencyFormatter.parseShoppingNoteIntent(
                 itemName = cleanName,
@@ -544,7 +573,12 @@ class TaqdiyaRepository(
                     }
             )
             dao.updateShoppingItem(updatedExisting)
-            return updatedExisting
+            triggerSilentAutoBackup()
+            return AddOrMergeItemResult(
+                item = updatedExisting,
+                wasMergedWithExisting = true,
+                previousSnapshot = previousSnapshot
+            )
         }
 
         val item = ShoppingItemEntity(
@@ -558,7 +592,140 @@ class TaqdiyaRepository(
         )
         val newId = dao.insertShoppingItem(item)
         triggerSilentAutoBackup()
-        return item.copy(id = newId)
+        return AddOrMergeItemResult(
+            item = item.copy(id = newId),
+            wasMergedWithExisting = false,
+            previousSnapshot = null
+        )
+    }
+
+    suspend fun importItemsBatch(
+        roundId: Long,
+        entries: List<BatchImportEntry>,
+        updateEmptyNotesOnDuplicate: Boolean = true
+    ): BatchImportResult {
+        if (entries.isEmpty()) {
+            return BatchImportResult(emptyList(), emptyList(), 0)
+        }
+
+        val existingItems = dao.getItemsForRoundOnce(roundId)
+            .filter { !it.isDeleted && !it.isPurchased }
+        val activeByNorm = existingItems.associateBy {
+            CurrencyFormatter.normalizeArabicName(it.name)
+        }.toMutableMap()
+
+        val createdItems = mutableListOf<ShoppingItemEntity>()
+        val updatedPreviousSnapshots = mutableListOf<ShoppingItemEntity>()
+        var skippedDuplicates = 0
+
+        for (entry in entries) {
+            val cleanName = entry.name.trim()
+            if (cleanName.isEmpty()) continue
+            val cleanNote = entry.note.trim()
+            val normalized = CurrencyFormatter.normalizeArabicName(cleanName)
+            val existingDict = dao.getDictionaryItemByNormalizedName(normalized)
+
+            val existing = activeByNorm[normalized]
+            if (existing != null) {
+                if (updateEmptyNotesOnDuplicate && cleanNote.isNotBlank() && existing.note.isBlank()) {
+                    updatedPreviousSnapshots.add(existing.copy())
+                    val mergedIntent = CurrencyFormatter.parseShoppingNoteIntent(
+                        itemName = existing.name,
+                        note = cleanNote,
+                        fallbackPurchaseMode = existing.purchaseMode
+                    )
+                    val mergedQty = when (mergedIntent.inferredMode) {
+                        "COUNT" -> (mergedIntent.explicitCount ?: 1).toDouble()
+                        "WEIGHT" -> mergedIntent.explicitWeightKg ?: existing.quantity.takeIf { it > 0.0 } ?: 1.0
+                        else -> 1.0
+                    }
+                    val updated = existing.copy(
+                        note = cleanNote,
+                        purchaseMode = mergedIntent.inferredMode,
+                        quantity = mergedQty,
+                        unitPriceDirhams = mergedIntent.explicitMoneyDirhams ?: existing.unitPriceDirhams
+                    )
+                    dao.updateShoppingItem(updated)
+                    activeByNorm[normalized] = updated
+                } else {
+                    skippedDuplicates++
+                }
+                continue
+            }
+
+            if (existingDict == null) {
+                dao.insertDictionaryItem(
+                    DictionaryItemEntity(
+                        name = cleanName,
+                        normalizedName = normalized,
+                        defaultVendorId = entry.vendorId,
+                        defaultNote = cleanNote,
+                        usageCount = 1
+                    )
+                )
+            }
+
+            val noteIntent = CurrencyFormatter.parseShoppingNoteIntent(
+                itemName = cleanName,
+                note = cleanNote,
+                fallbackPurchaseMode = entry.fallbackPurchaseMode
+            )
+            val initialQty = when (noteIntent.inferredMode) {
+                "COUNT" -> (noteIntent.explicitCount ?: 1).toDouble()
+                "WEIGHT" -> noteIntent.explicitWeightKg ?: 1.0
+                else -> 1.0
+            }
+            val newItem = ShoppingItemEntity(
+                roundId = roundId,
+                vendorId = entry.vendorId,
+                name = cleanName,
+                note = cleanNote,
+                purchaseMode = noteIntent.inferredMode,
+                quantity = initialQty,
+                unitPriceDirhams = noteIntent.explicitMoneyDirhams ?: existingDict?.lastPriceDirhams ?: 0.0
+            )
+            val newId = dao.insertShoppingItem(newItem)
+            val savedItem = newItem.copy(id = newId)
+            createdItems.add(savedItem)
+            activeByNorm[normalized] = savedItem
+        }
+
+        if (createdItems.isNotEmpty() || updatedPreviousSnapshots.isNotEmpty()) {
+            triggerSilentAutoBackup()
+        }
+        return BatchImportResult(
+            createdItems = createdItems,
+            updatedPreviousSnapshots = updatedPreviousSnapshots,
+            skippedDuplicatesCount = skippedDuplicates
+        )
+    }
+
+    suspend fun moveShoppingItemToVendor(
+        item: ShoppingItemEntity,
+        newVendorId: Long,
+        alsoSetAsDefaultVendor: Boolean = false
+    ) {
+        if (item.vendorId == newVendorId) return
+        val updated = item.copy(vendorId = newVendorId)
+        dao.updateShoppingItem(updated)
+
+        val normalized = CurrencyFormatter.normalizeArabicName(item.name)
+        val existingDict = dao.getDictionaryItemByNormalizedName(normalized)
+        if (existingDict != null) {
+            val primaryId = if (alsoSetAsDefaultVendor) newVendorId else existingDict.defaultVendorId
+            val allVendorIds = CurrencyFormatter.getAllVendorIdsForDictItem(
+                existingDict.defaultVendorId,
+                existingDict.secondaryVendorIdsCsv
+            ) + newVendorId
+            dao.updateDictionaryItem(
+                existingDict.copy(
+                    defaultVendorId = primaryId,
+                    secondaryVendorIdsCsv = CurrencyFormatter.encodeVendorIdsCsv(allVendorIds, primaryId),
+                    lastUpdated = System.currentTimeMillis()
+                )
+            )
+        }
+        triggerSilentAutoBackup()
     }
 
     suspend fun reinsertShoppingItem(item: ShoppingItemEntity): Long {
@@ -879,17 +1046,48 @@ class TaqdiyaRepository(
         dao.updateVendor(vendor)
     }
 
-    suspend fun moveVendorOrder(vendorId: Long, moveUp: Boolean) {
-        val vendors = dao.getActiveVendorsOnce().sortedBy { it.sortOrder }
-        val index = vendors.indexOfFirst { it.id == vendorId }
-        if (index == -1) return
-        val targetIndex = if (moveUp) index - 1 else index + 1
-        if (targetIndex !in vendors.indices) return
+    suspend fun moveVendorOrder(
+        vendorId: Long,
+        moveUp: Boolean,
+        scopedVendorIds: List<Long>? = null
+    ) {
+        val vendors = dao.getActiveVendorsOnce()
+            .sortedWith(compareBy<VendorEntity> { it.sortOrder }.thenBy { it.id })
+        if (vendors.size < 2) return
 
-        val current = vendors[index]
-        val neighbor = vendors[targetIndex]
-        dao.updateVendor(current.copy(sortOrder = neighbor.sortOrder))
-        dao.updateVendor(neighbor.copy(sortOrder = current.sortOrder))
+        val mutableOrder = vendors.map { it.id }.toMutableList()
+        if (scopedVendorIds == null) {
+            val index = mutableOrder.indexOf(vendorId)
+            if (index == -1) return
+            val targetIndex = if (moveUp) index - 1 else index + 1
+            if (targetIndex !in mutableOrder.indices) return
+            val tmp = mutableOrder[index]
+            mutableOrder[index] = mutableOrder[targetIndex]
+            mutableOrder[targetIndex] = tmp
+        } else {
+            val scopedSet = scopedVendorIds.toSet()
+            val visibleOrdered = mutableOrder.filter { it in scopedSet }
+            val visIndex = visibleOrdered.indexOf(vendorId)
+            if (visIndex == -1) return
+            val targetVisIndex = if (moveUp) visIndex - 1 else visIndex + 1
+            if (targetVisIndex !in visibleOrdered.indices) return
+            val neighborId = visibleOrdered[targetVisIndex]
+            val idxA = mutableOrder.indexOf(vendorId)
+            val idxB = mutableOrder.indexOf(neighborId)
+            if (idxA == -1 || idxB == -1) return
+            mutableOrder[idxA] = neighborId
+            mutableOrder[idxB] = vendorId
+        }
+
+        val vendorMap = vendors.associateBy { it.id }
+        mutableOrder.forEachIndexed { idx, id ->
+            val v = vendorMap[id] ?: return@forEachIndexed
+            val desiredOrder = idx + 1
+            if (v.sortOrder != desiredOrder) {
+                dao.updateVendor(v.copy(sortOrder = desiredOrder))
+            }
+        }
+        triggerSilentAutoBackup()
     }
 
     suspend fun softDeleteVendor(vendorId: Long) {
