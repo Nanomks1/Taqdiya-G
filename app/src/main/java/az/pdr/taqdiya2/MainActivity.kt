@@ -96,11 +96,28 @@ import az.pdr.taqdiya2.ui.screens.HomePrepScreen
 import az.pdr.taqdiya2.ui.screens.PocketAuditScreen
 import az.pdr.taqdiya2.ui.theme.TaqdiyaTheme
 import az.pdr.taqdiya2.ui.viewmodel.HomePrepViewModel
-import az.pdr.taqdiya2.widget.TaqdiyaWidgetProvider
+import android.content.Intent
+import az.pdr.taqdiya2.widget.WidgetContracts
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private val pendingWidgetNavigation = mutableStateOf<Pair<String, Long>?>(null)
+
+    private fun handleIncomingWidgetIntent(intent: Intent?) {
+        val dest = intent?.getStringExtra(WidgetContracts.EXTRA_WIDGET_DESTINATION) ?: return
+        val vendorId = intent.getLongExtra(WidgetContracts.EXTRA_VENDOR_ID, -1L)
+        pendingWidgetNavigation.value = dest to vendorId
+        intent.removeExtra(WidgetContracts.EXTRA_WIDGET_DESTINATION)
+        intent.removeExtra(WidgetContracts.EXTRA_VENDOR_ID)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingWidgetIntent(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val bootPrefs = getSharedPreferences("taqdiya_boot_prefs", MODE_PRIVATE)
         val isSystemDark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
@@ -139,6 +156,7 @@ class MainActivity : ComponentActivity() {
 
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        handleIncomingWidgetIntent(intent)
 
         val initialSettings = az.pdr.taqdiya2.data.local.AppSettingsEntity(
             id = 1,
@@ -194,6 +212,8 @@ class MainActivity : ComponentActivity() {
             ) {
                 TaqdiyaApp(
                     viewModel = viewModel,
+                    pendingWidgetNavigation = pendingWidgetNavigation.value,
+                    onConsumeWidgetNavigation = { pendingWidgetNavigation.value = null },
                     onExitApp = { finish() }
                 )
             }
@@ -204,6 +224,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun TaqdiyaApp(
     viewModel: HomePrepViewModel,
+    pendingWidgetNavigation: Pair<String, Long>? = null,
+    onConsumeWidgetNavigation: () -> Unit = {},
     onExitApp: () -> Unit
 ) {
     val context = LocalContext.current
@@ -261,17 +283,73 @@ fun TaqdiyaApp(
         }
     }
 
-    // Keep Home Screen AppWidget automatically synchronized with live pocket balance, missing items, and Day/Night theme
+    // Handle deep-link actions from any Home Screen Widget once loaded & unlocked
+    LaunchedEffect(pendingWidgetNavigation, uiState.isLoading, uiState.isPinLocked) {
+        val nav = pendingWidgetNavigation ?: return@LaunchedEffect
+        if (uiState.isLoading || uiState.isPinLocked) return@LaunchedEffect
+        val (dest, vendorId) = nav
+        showToolsMenuDialog = false
+        showSettingsSheet = false
+        showBackupRestoreDialog = false
+        showShareDialog = false
+        showVendorManagerDialog = false
+        showDictionaryDialog = false
+        showPriceTrackerDialog = false
+        showTrashBinDialog = false
+        showMarketCalculatorSettingsSheet = false
+        showQuickAddPad = false
+        showPassingExpenseSheet = false
+        showBudgetDialog = false
+        editingShoppingItem = null
+        priceHistoryTarget = null
+        returnMenuAfterSubDialog = null
+        didOpenSettingsFromTools = false
+
+        when (dest) {
+            WidgetContracts.DEST_QUICK_ADD -> {
+                selectedTab = 0
+                viewModel.clearLastTouchedItem()
+                showQuickAddPad = true
+            }
+            WidgetContracts.DEST_PASSING_EXPENSE -> {
+                showPassingExpenseSheet = true
+            }
+            WidgetContracts.DEST_POCKET_BUDGET -> {
+                showBudgetDialog = true
+            }
+            WidgetContracts.DEST_AT_VENDOR -> {
+                selectedTab = 1
+                if (vendorId > 0L) {
+                    viewModel.onSelectMarketVendor(vendorId)
+                }
+            }
+            WidgetContracts.DEST_POCKET_AUDIT -> {
+                selectedTab = 2
+            }
+            else -> {
+                selectedTab = 0
+            }
+        }
+        onConsumeWidgetNavigation()
+    }
+
+    // Keep all Home Screen AppWidgets synchronized with live pocket, missing items, vendors, dictionary, palette, and theme
     LaunchedEffect(
         uiState.remainingPocketDirhams,
-        uiState.shoppingItems.size,
+        uiState.initialPocketDirhams,
+        uiState.shoppingItems,
+        uiState.vendors,
+        uiState.dictionaryItems,
+        uiState.passingExpenses,
+        uiState.vendorPayments,
         uiState.appSettings.showRial,
         uiState.appSettings.privacyMaskAmounts,
         uiState.appSettings.privacyMaskPocketOnly,
-        uiState.appSettings.themeMode
+        uiState.appSettings.themeMode,
+        uiState.appSettings.colorPalette
     ) {
         if (!uiState.isLoading) {
-            TaqdiyaWidgetProvider.requestWidgetUpdate(context)
+            WidgetContracts.requestAllWidgetsUpdate(context)
         }
     }
 

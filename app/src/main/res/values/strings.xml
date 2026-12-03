@@ -18,6 +18,13 @@
     <string name="manage_vendors_title">إدارة قائمة البائعين</string>
     <string name="double_back_exit_message">اضغط رجوع مرة أخرى للخروج من التطبيق</string>
     <string name="undo_action">تراجع</string>
-    <string name="widget_description">يعرض الباقي في الجيب بالدرهم والريال وقائمة النواقص المطلوبة مباشرة على شاشة الهاتف</string>
+    <string name="widget_description">يعرض الباقي في الجيب بالدرهم والريال وقائمة النواقص التفاعلية مباشرة على شاشة الهاتف</string>
+    <string name="widget_main_label">التقدية — الجيب والنواقص</string>
+    <string name="widget_pocket_label">التقدية — الجيب المصغّر</string>
+    <string name="widget_pocket_description">يعرض الباقي في الجيب بالدرهم والريال مع زر عين الخصوصية وإضافة مصروف عابر</string>
+    <string name="widget_quick_actions_label">التقدية — اختصارات سريعة</string>
+    <string name="widget_quick_actions_description">اختصارات سريعة لإضافة غرض أو مصروف عابر وأكثر سلع القاموس استخداماً</string>
+    <string name="widget_vendor_balance_label">التقدية — صرف البائعين</string>
+    <string name="widget_vendor_balance_description">يعرض البائعين الذين لديهم صرف معلق (بقا ليا عندو / بقا ليه عندي)</string>
 </resources>
 

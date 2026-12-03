@@ -150,6 +150,9 @@ interface TaqdiyaDao {
     @Query("SELECT * FROM dictionary_items ORDER BY usageCount DESC, lastUpdated DESC")
     fun observeDictionaryItems(): Flow<List<DictionaryItemEntity>>
 
+    @Query("SELECT * FROM dictionary_items ORDER BY usageCount DESC, lastUpdated DESC")
+    suspend fun getDictionaryItemsOnce(): List<DictionaryItemEntity>
+
     @Query("SELECT * FROM dictionary_items WHERE normalizedName = :normalizedName LIMIT 1")
     suspend fun getDictionaryItemByNormalizedName(normalizedName: String): DictionaryItemEntity?
 

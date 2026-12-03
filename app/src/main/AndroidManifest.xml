@@ -22,15 +22,67 @@
         <receiver
             android:name=".widget.TaqdiyaWidgetProvider"
             android:exported="true"
-            android:label="@string/app_name">
+            android:label="@string/widget_main_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="az.pdr.taqdiya2.action.REFRESH_WIDGET" />
+                <action android:name="az.pdr.taqdiya2.action.TOGGLE_PRIVACY_MASK" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/taqdiya_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.TaqdiyaPocketWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_pocket_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="az.pdr.taqdiya2.action.REFRESH_WIDGET" />
+                <action android:name="az.pdr.taqdiya2.action.TOGGLE_PRIVACY_MASK" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/taqdiya_pocket_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.TaqdiyaQuickActionsWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_quick_actions_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="az.pdr.taqdiya2.action.REFRESH_WIDGET" />
+                <action android:name="az.pdr.taqdiya2.action.TOGGLE_DICT_ITEM" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/taqdiya_quick_actions_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.TaqdiyaVendorBalanceWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_vendor_balance_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="az.pdr.taqdiya2.action.REFRESH_WIDGET" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/taqdiya_widget_info" />
+                android:resource="@xml/taqdiya_vendor_balance_widget_info" />
         </receiver>
+
+        <service
+            android:name=".widget.TaqdiyaMissingListService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+        <service
+            android:name=".widget.TaqdiyaVendorBalanceService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
     </application>
 
 </manifest>

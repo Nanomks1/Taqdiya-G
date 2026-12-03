@@ -62,7 +62,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import az.pdr.taqdiya2.ui.viewmodel.HomePrepUiState
 import az.pdr.taqdiya2.util.BackupManager
+import az.pdr.taqdiya2.widget.TaqdiyaPocketWidgetProvider
+import az.pdr.taqdiya2.widget.TaqdiyaQuickActionsWidgetProvider
+import az.pdr.taqdiya2.widget.TaqdiyaVendorBalanceWidgetProvider
 import az.pdr.taqdiya2.widget.TaqdiyaWidgetProvider
+import az.pdr.taqdiya2.widget.WidgetContracts
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -366,7 +370,7 @@ fun BackupRestoreDialog(
                                             val result = onImportBackupJson(confirmJson)
                                             pendingRestoreJsonForConfirmation = null
                                             result.onSuccess { msg ->
-                                                TaqdiyaWidgetProvider.requestWidgetUpdate(context)
+                                                WidgetContracts.requestAllWidgetsUpdate(context)
                                                 onNotifyMessage(msg)
                                                 showPasteRestoreSection = false
                                                 pastedBackupJson = ""
@@ -682,7 +686,7 @@ fun BackupRestoreDialog(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
 
-                // 3. Home Screen Widget Section (ودجت الشاشة الرئيسية)
+                // 3. Home Screen Widgets Section (ودجتات الشاشة الرئيسية)
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     color = MaterialTheme.colorScheme.surface,
@@ -711,89 +715,128 @@ fun BackupRestoreDialog(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = "3. ودجت الشاشة الرئيسية للهاتف",
+                                    text = "3. ودجتات الشاشة الرئيسية للهاتف",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "يعرض الباقي في الجيب والنواقص مباشرة على شاشة هاتفك الخارجية",
+                                    text = "اختر الودجت المناسب لشاشتك: القائمة التفاعلية، الجيب المصغّر، الاختصارات، أو صرف البائعين",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Button(
-                                onClick = {
-                                    val appWidgetManager = AppWidgetManager.getInstance(context)
-                                    val provider = ComponentName(context, TaqdiyaWidgetProvider::class.java)
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && appWidgetManager.isRequestPinAppWidgetSupported) {
-                                        val pinned = appWidgetManager.requestPinAppWidget(provider, null, null)
-                                        if (pinned) {
-                                            onNotifyMessage("تم إرسال طلب إضافة الودجت للشاشة الرئيسية")
-                                        } else {
-                                            onNotifyMessage("اضغط مطولاً على شاشة الهاتف الرئيسية واختر (التطبيقات المصغرة / Widgets) ثم التقدية")
-                                        }
-                                    } else {
-                                        onNotifyMessage("اضغط مطولاً على شاشة الهاتف الرئيسية واختر (Widgets) ثم التقدية")
-                                    }
-                                },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                                modifier = Modifier
-                                    .weight(1.25f)
-                                    .heightIn(min = 48.dp)
-                                    .testTag("pin_home_widget_button"),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.tertiary
-                                ),
-                                shape = RoundedCornerShape(12.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Widgets,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "تثبيت الودجت",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
+                        val widgetOptions = listOf(
+                            Triple(
+                                "الجيب والنواقص التفاعلية (4×3)",
+                                "قائمة نواقص قابلة للتمرير، ميزانية الجيب، + غرض وعين الخصوصية",
+                                TaqdiyaWidgetProvider::class.java
+                            ),
+                            Triple(
+                                "الجيب المصغّر والخصوصية (2×2)",
+                                "الباقي بالدرهم والريال، شريط الميزانية وزر مصروف عابر",
+                                TaqdiyaPocketWidgetProvider::class.java
+                            ),
+                            Triple(
+                                "الاختصارات والقاموس السريع (4×2)",
+                                "أزرار سريعة وأكثر 4 أغراض طلباً بلمسة واحدة",
+                                TaqdiyaQuickActionsWidgetProvider::class.java
+                            ),
+                            Triple(
+                                "صرف ومستحقات البائعين (4×2)",
+                                "تذكير فوري بـ (بقا ليا عندو) و(بقا ليه عندي)",
+                                TaqdiyaVendorBalanceWidgetProvider::class.java
+                            )
+                        )
 
-                            OutlinedButton(
-                                onClick = {
-                                    TaqdiyaWidgetProvider.requestWidgetUpdate(context)
-                                    onNotifyMessage("تم تحديث بيانات ودجت الشاشة الرئيسية بنجاح")
-                                },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .testTag("refresh_home_widget_button"),
+                        widgetOptions.forEachIndexed { idx, (title, subtitle, providerClass) ->
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Refresh,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "تحديث الآن",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = title,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = subtitle,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Button(
+                                        onClick = {
+                                            val appWidgetManager = AppWidgetManager.getInstance(context)
+                                            val provider = ComponentName(context, providerClass)
+                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && appWidgetManager.isRequestPinAppWidgetSupported) {
+                                                val pinned = appWidgetManager.requestPinAppWidget(provider, null, null)
+                                                if (pinned) {
+                                                    onNotifyMessage("تم إرسال طلب تثبيت «$title» للشاشة الرئيسية")
+                                                } else {
+                                                    onNotifyMessage("اضغط مطولاً على شاشة الهاتف الرئيسية واختر (التطبيقات المصغرة / Widgets) ثم التقدية")
+                                                }
+                                            } else {
+                                                onNotifyMessage("اضغط مطولاً على شاشة الهاتف الرئيسية واختر (Widgets) ثم التقدية")
+                                            }
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                        modifier = Modifier
+                                            .heightIn(min = 42.dp)
+                                            .testTag("pin_home_widget_button_$idx"),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = MaterialTheme.colorScheme.tertiary
+                                        ),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Text(
+                                            text = "تثبيت",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
                             }
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                WidgetContracts.requestAllWidgetsUpdate(context)
+                                onNotifyMessage("تم تحديث بيانات جميع ودجتات الشاشة الرئيسية بنجاح")
+                            },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("refresh_home_widget_button"),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Refresh,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "تحديث كل الودجتات الآن",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                     }
                 }

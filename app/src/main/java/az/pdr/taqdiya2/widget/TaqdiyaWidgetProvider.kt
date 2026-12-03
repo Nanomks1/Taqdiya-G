@@ -6,13 +6,10 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
-import android.graphics.Color
+import android.net.Uri
+import android.view.View
 import android.widget.RemoteViews
-import az.pdr.taqdiya2.MainActivity
 import az.pdr.taqdiya2.R
-import az.pdr.taqdiya2.data.local.AppDatabase
-import az.pdr.taqdiya2.util.CurrencyFormatter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -36,30 +33,41 @@ class TaqdiyaWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (
-            intent.action == ACTION_REFRESH_WIDGET ||
-            intent.action == Intent.ACTION_CONFIGURATION_CHANGED
-        ) {
-            val pendingResult = goAsync()
-            CoroutineScope(Dispatchers.IO).launch {
-                try {
-                    val manager = AppWidgetManager.getInstance(context.applicationContext)
-                    val ids = manager.getAppWidgetIds(
-                        ComponentName(context.applicationContext, TaqdiyaWidgetProvider::class.java)
-                    )
-                    if (ids.isNotEmpty()) {
-                        updateWidgetsInternal(context.applicationContext, manager, ids)
+        val action = intent.action ?: return
+        when (action) {
+            WidgetContracts.ACTION_REFRESH_ALL_WIDGETS,
+            Intent.ACTION_CONFIGURATION_CHANGED -> {
+                val pendingResult = goAsync()
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        val appContext = context.applicationContext
+                        val manager = AppWidgetManager.getInstance(appContext)
+                        val ids = manager.getAppWidgetIds(
+                            ComponentName(appContext, TaqdiyaWidgetProvider::class.java)
+                        )
+                        if (ids.isNotEmpty()) {
+                            updateWidgetsInternal(appContext, manager, ids)
+                        }
+                    } finally {
+                        pendingResult.finish()
                     }
-                } finally {
-                    pendingResult.finish()
+                }
+            }
+
+            WidgetContracts.ACTION_TOGGLE_PRIVACY_MASK -> {
+                val pendingResult = goAsync()
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        WidgetDataHelper.togglePrivacyMaskFromWidget(context.applicationContext)
+                    } finally {
+                        pendingResult.finish()
+                    }
                 }
             }
         }
     }
 
     companion object {
-        const val ACTION_REFRESH_WIDGET = "az.pdr.taqdiya2.action.REFRESH_WIDGET"
-
         fun requestWidgetUpdate(context: Context) {
             CoroutineScope(Dispatchers.IO).launch {
                 val appContext = context.applicationContext
@@ -78,84 +86,47 @@ class TaqdiyaWidgetProvider : AppWidgetProvider() {
             appWidgetManager: AppWidgetManager,
             appWidgetIds: IntArray
         ) {
-            val dao = AppDatabase.getInstance(context).taqdiyaDao()
-            val settings = dao.getAppSettingsOnce()
-            val showRial = settings?.showRial ?: true
-            val maskAmounts = settings?.privacyMaskAmounts ?: false
-            val themeMode = settings?.themeMode ?: "LIGHT"
+            val snapshot = WidgetDataHelper.loadSnapshot(context)
+            val palette = WidgetThemeHelper.resolvePalette(
+                context = context,
+                themeMode = snapshot.settings.themeMode,
+                colorPalette = snapshot.settings.colorPalette
+            )
 
-            val isSystemNight = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-                Configuration.UI_MODE_NIGHT_YES
-            val isDarkWidget = when (themeMode) {
-                "DARK" -> true
-                "SYSTEM" -> isSystemNight
-                else -> false
-            }
+            val pocketValueText = WidgetDataHelper.formatPocketPrimary(snapshot)
+            val pocketRialText = WidgetDataHelper.formatPocketRialOrHint(snapshot)
+            val missingCount = snapshot.missingItems.size
+            val badgeText = "• $missingCount نواقص"
 
-            val activeRound = dao.getActiveRoundOnce()
-            val initialPocket = activeRound?.initialPocketDirhams ?: 0.0
-            val roundItems = if (activeRound != null) {
-                dao.getItemsForRoundOnce(activeRound.id)
-            } else {
-                emptyList()
+            val progressColor = when {
+                snapshot.spentRatio >= 0.90f -> palette.negativeColor
+                snapshot.spentRatio >= 0.75f -> palette.warningColor
+                else -> palette.progressFillColor
             }
+            val progressBitmap = WidgetThemeHelper.createProgressBitmap(
+                progressFraction = if (snapshot.initialPocketDirhams > 0.0) snapshot.spentRatio else 0f,
+                trackColor = palette.progressTrackColor,
+                fillColor = progressColor
+            )
 
-            val allPayments = if (activeRound != null) {
-                dao.getAllVendorPaymentsForBackup().filter { it.roundId == activeRound.id }
-            } else {
-                emptyList()
-            }
-            val allExpenses = if (activeRound != null) {
-                dao.getAllPassingExpensesForBackup().filter { it.roundId == activeRound.id && !it.isDeleted }
-            } else {
-                emptyList()
-            }
-
-            val purchasedItems = roundItems.filter { it.isPurchased && !it.isDeleted }
-            val paymentsByVendor = allPayments.associateBy { it.vendorId }
-            val involvedVendorIds = (purchasedItems.map { it.vendorId } + paymentsByVendor.keys).toSet()
-            val vendorSpent = involvedVendorIds.sumOf { vId ->
-                paymentsByVendor[vId]?.actualPaidDirhams
-                    ?: purchasedItems.filter { it.vendorId == vId }.sumOf { it.totalDirhams }
-            }
-            val passingSpent = allExpenses.sumOf { it.amountDirhams }
-            val totalSpent = CurrencyFormatter.roundMoney(vendorSpent + passingSpent)
-            val remainingDirhams = CurrencyFormatter.roundMoney((initialPocket - totalSpent).coerceAtLeast(0.0))
-
-            val pocketText = when {
-                maskAmounts && showRial -> "*** درهم (*** ريال)"
-                maskAmounts -> "*** درهم"
-                initialPocket <= 0.0 && totalSpent <= 0.0 -> "0 درهم (اضغط لتحديد الجيب)"
-                showRial -> {
-                    val dh = CurrencyFormatter.formatAmountPlain(remainingDirhams)
-                    val rials = CurrencyFormatter.dirhamsToRials(remainingDirhams)
-                    "$dh درهم ($rials ريال)"
-                }
-                else -> "${CurrencyFormatter.formatAmountPlain(remainingDirhams)} درهم"
-            }
-
-            val missingItems = roundItems.filter { !it.isPurchased && !it.isDeleted }
-            val itemsSummaryText = if (missingItems.isEmpty()) {
-                "النواقص (0): لا توجد أغراض معلقة — اضغط للإضافة"
-            } else {
-                val previewNames = missingItems.take(5).joinToString(" • ") { it.name }
-                val moreCount = (missingItems.size - 5).coerceAtLeast(0)
-                val suffix = if (moreCount > 0) " (+$moreCount أخرى)" else ""
-                "النواقص (${missingItems.size}): $previewNames$suffix"
-            }
-
-            val openAppIntent = Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
-            val openAppPendingIntent = PendingIntent.getActivity(
-                context,
-                1001,
-                openAppIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            val openHomePendingIntent = WidgetContracts.createOpenAppPendingIntent(
+                context = context,
+                requestCode = 1001,
+                destination = WidgetContracts.DEST_HOME_PREP
+            )
+            val openQuickAddPendingIntent = WidgetContracts.createOpenAppPendingIntent(
+                context = context,
+                requestCode = 1003,
+                destination = WidgetContracts.DEST_QUICK_ADD
+            )
+            val openBudgetPendingIntent = WidgetContracts.createOpenAppPendingIntent(
+                context = context,
+                requestCode = 1004,
+                destination = WidgetContracts.DEST_POCKET_BUDGET
             )
 
             val refreshIntent = Intent(context, TaqdiyaWidgetProvider::class.java).apply {
-                action = ACTION_REFRESH_WIDGET
+                action = WidgetContracts.ACTION_REFRESH_ALL_WIDGETS
             }
             val refreshPendingIntent = PendingIntent.getBroadcast(
                 context,
@@ -164,26 +135,82 @@ class TaqdiyaWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            val bgRes = if (isDarkWidget) R.drawable.widget_bg_card else R.drawable.widget_bg_card_light
-            val titleColor = if (isDarkWidget) Color.parseColor("#EFECE6") else Color.parseColor("#243035")
-            val labelColor = if (isDarkWidget) Color.parseColor("#B5AEA2") else Color.parseColor("#544E46")
-            val valueColor = if (isDarkWidget) Color.parseColor("#E57C5E") else Color.parseColor("#C84B31")
-            val summaryColor = if (isDarkWidget) Color.parseColor("#EFECE6") else Color.parseColor("#1D1B18")
+            val togglePrivacyIntent = Intent(context, TaqdiyaWidgetProvider::class.java).apply {
+                action = WidgetContracts.ACTION_TOGGLE_PRIVACY_MASK
+            }
+            val togglePrivacyPendingIntent = PendingIntent.getBroadcast(
+                context,
+                1005,
+                togglePrivacyIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            val itemRowTemplateIntent = WidgetContracts.createOpenAppIntent(
+                context = context,
+                destination = WidgetContracts.DEST_AT_VENDOR
+            )
+            val itemRowTemplatePendingIntent = PendingIntent.getActivity(
+                context,
+                1006,
+                itemRowTemplateIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+            )
 
             for (widgetId in appWidgetIds) {
                 val views = RemoteViews(context.packageName, R.layout.widget_taqdiya_home)
-                views.setInt(R.id.widget_root_container, "setBackgroundResource", bgRes)
-                views.setTextColor(R.id.widget_title, titleColor)
-                views.setTextColor(R.id.widget_pocket_label, labelColor)
-                views.setTextColor(R.id.widget_pocket_value, valueColor)
-                views.setTextColor(R.id.widget_items_summary, summaryColor)
-                views.setTextViewText(R.id.widget_pocket_value, pocketText)
-                views.setTextViewText(R.id.widget_items_summary, itemsSummaryText)
-                views.setOnClickPendingIntent(R.id.widget_root_container, openAppPendingIntent)
+
+                views.setInt(R.id.widget_root_container, "setBackgroundResource", palette.rootBackgroundRes)
+                views.setInt(R.id.widget_pocket_card, "setBackgroundResource", palette.innerCardBackgroundRes)
+                views.setInt(R.id.widget_privacy_btn, "setBackgroundResource", palette.subtleButtonBackgroundRes)
+                views.setInt(R.id.widget_refresh_btn, "setBackgroundResource", palette.subtleButtonBackgroundRes)
+                views.setInt(R.id.widget_quick_add_btn, "setBackgroundResource", palette.primaryButtonBackgroundRes)
+
+                views.setTextColor(R.id.widget_title, palette.titleColor)
+                views.setTextColor(R.id.widget_missing_badge, palette.primaryAccentColor)
+                views.setTextViewText(R.id.widget_missing_badge, badgeText)
+
+                views.setImageViewResource(
+                    R.id.widget_privacy_icon,
+                    if (snapshot.settings.privacyMaskAmounts) R.drawable.ic_widget_eye_off else R.drawable.ic_widget_eye_open
+                )
+                views.setInt(R.id.widget_privacy_icon, "setColorFilter", palette.titleColor)
+                views.setInt(R.id.widget_refresh_icon, "setColorFilter", palette.titleColor)
+                views.setInt(R.id.widget_quick_add_icon, "setColorFilter", palette.onPrimaryAccentColor)
+                views.setTextColor(R.id.widget_quick_add_label, palette.onPrimaryAccentColor)
+
+                views.setTextColor(R.id.widget_pocket_label, palette.secondaryTextColor)
+                views.setTextColor(R.id.widget_pocket_value, palette.highlightAmountColor)
+                views.setTextColor(R.id.widget_pocket_rial, palette.secondaryTextColor)
+                views.setTextViewText(R.id.widget_pocket_value, pocketValueText)
+                views.setTextViewText(R.id.widget_pocket_rial, pocketRialText)
+
+                if (snapshot.initialPocketDirhams > 0.0 && !snapshot.settings.privacyMaskAmounts) {
+                    views.setViewVisibility(R.id.widget_pocket_progress_img, View.VISIBLE)
+                    views.setImageViewBitmap(R.id.widget_pocket_progress_img, progressBitmap)
+                } else {
+                    views.setViewVisibility(R.id.widget_pocket_progress_img, View.GONE)
+                }
+
+                views.setTextColor(R.id.widget_missing_empty, palette.secondaryTextColor)
+
+                val serviceIntent = Intent(context, TaqdiyaMissingListService::class.java).apply {
+                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+                    data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
+                }
+                views.setRemoteAdapter(R.id.widget_missing_list, serviceIntent)
+                views.setEmptyView(R.id.widget_missing_list, R.id.widget_missing_empty)
+                views.setPendingIntentTemplate(R.id.widget_missing_list, itemRowTemplatePendingIntent)
+
+                views.setOnClickPendingIntent(R.id.widget_header_open_app, openHomePendingIntent)
+                views.setOnClickPendingIntent(R.id.widget_pocket_card, openBudgetPendingIntent)
+                views.setOnClickPendingIntent(R.id.widget_quick_add_btn, openQuickAddPendingIntent)
                 views.setOnClickPendingIntent(R.id.widget_refresh_btn, refreshPendingIntent)
+                views.setOnClickPendingIntent(R.id.widget_privacy_btn, togglePrivacyPendingIntent)
+                views.setOnClickPendingIntent(R.id.widget_missing_empty, openQuickAddPendingIntent)
+
                 appWidgetManager.updateAppWidget(widgetId, views)
+                appWidgetManager.notifyAppWidgetViewDataChanged(widgetId, R.id.widget_missing_list)
             }
         }
     }
 }
-
