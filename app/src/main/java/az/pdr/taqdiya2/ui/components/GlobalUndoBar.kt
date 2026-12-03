@@ -38,7 +38,11 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.ui.unit.dp
+import az.pdr.taqdiya2.ui.theme.LocalReduceMotion
+import az.pdr.taqdiya2.ui.theme.tactilePressScale
 import az.pdr.taqdiya2.ui.viewmodel.UndoAction
 
 @Composable
@@ -95,6 +99,7 @@ fun GlobalTactileSnackbarHost(
                     Surface(
                         modifier = Modifier
                             .height(42.dp)
+                            .tactilePressScale()
                             .clip(RoundedCornerShape(12.dp))
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -153,10 +158,12 @@ fun InlineUndoBanner(
 ) {
     val haptic = LocalHapticFeedback.current
 
+    val reduceMotion = LocalReduceMotion.current
+
     AnimatedVisibility(
         visible = activeUndo != null,
-        enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(),
-        exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut(),
+        enter = if (reduceMotion) EnterTransition.None else slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(),
+        exit = if (reduceMotion) ExitTransition.None else slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut(),
         modifier = modifier
     ) {
         if (activeUndo != null) {
@@ -192,6 +199,7 @@ fun InlineUndoBanner(
                     Box(
                         modifier = Modifier
                             .height(38.dp)
+                            .tactilePressScale()
                             .clip(RoundedCornerShape(10.dp))
                             .background(MaterialTheme.colorScheme.secondary)
                             .clickable {

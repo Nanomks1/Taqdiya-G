@@ -59,11 +59,13 @@ import az.pdr.taqdiya2.data.local.VendorEntity
 import az.pdr.taqdiya2.ui.components.CalmOutlinedActionButton
 import az.pdr.taqdiya2.ui.components.CompactPrepItemRow
 import az.pdr.taqdiya2.ui.components.VendorIconMapper
+import az.pdr.taqdiya2.ui.theme.LocalReduceMotion
 import az.pdr.taqdiya2.ui.theme.ambientCardBorder
 import az.pdr.taqdiya2.ui.theme.ambientCardShadow
 import az.pdr.taqdiya2.ui.theme.heroPrimaryContainerColor
 import az.pdr.taqdiya2.ui.theme.heroPrimaryContentColor
 import az.pdr.taqdiya2.ui.theme.heroPrimaryDarkBorder
+import az.pdr.taqdiya2.ui.theme.tactilePressScale
 import az.pdr.taqdiya2.ui.viewmodel.HomePrepUiState
 import az.pdr.taqdiya2.util.CurrencyFormatter
 
@@ -83,6 +85,7 @@ fun HomePrepScreen(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val reduceMotion = LocalReduceMotion.current
     var showSearchBar by rememberSaveable { mutableStateOf(false) }
 
     val activeItems = remember(uiState.shoppingItems, uiState.searchQuery, uiState.filterVendorId) {
@@ -128,6 +131,7 @@ fun HomePrepScreen(
                         Surface(
                             modifier = Modifier
                                 .heightIn(min = 34.dp)
+                                .tactilePressScale()
                                 .clip(pillShape)
                                 .clickable(onClick = onOpenVendorsClick)
                                 .testTag("card_open_vendors_button"),
@@ -160,6 +164,7 @@ fun HomePrepScreen(
                         Surface(
                             modifier = Modifier
                                 .heightIn(min = 34.dp)
+                                .tactilePressScale()
                                 .clip(pillShape)
                                 .clickable(onClick = onOpenDictionaryClick)
                                 .testTag("card_open_dictionary_button"),
@@ -192,10 +197,11 @@ fun HomePrepScreen(
                         Surface(
                             modifier = Modifier
                                 .heightIn(min = 34.dp)
+                                .tactilePressScale()
                                 .clip(pillShape)
                                 .clickable(onClick = onOpenPriceTrackerClick)
                                 .testTag("card_open_price_tracker_button"),
-                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
                             shape = pillShape
                         ) {
                             Row(
@@ -223,6 +229,7 @@ fun HomePrepScreen(
                         Surface(
                             modifier = Modifier
                                 .heightIn(min = 34.dp)
+                                .tactilePressScale()
                                 .clip(pillShape)
                                 .clickable { showSearchBar = !showSearchBar },
                             color = if (showSearchBar || uiState.searchQuery.isNotBlank()) {
@@ -256,7 +263,7 @@ fun HomePrepScreen(
                         OutlinedTextField(
                             value = uiState.searchQuery,
                             onValueChange = onSearchQueryChanged,
-                            placeholder = { Text("ابحث في قائمة النواقص...") },
+                            placeholder = { Text("ابحث في قائمة النواقص…") },
                             leadingIcon = {
                                 Icon(Icons.Outlined.Search, contentDescription = "بحث")
                             },
@@ -320,13 +327,14 @@ fun HomePrepScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 48.dp)
+                                            .tactilePressScale()
                                             .clip(RoundedCornerShape(12.dp))
                                             .clickable {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                 onQuickAddDictionaryItem(dictItem)
                                             }
                                             .testTag("quick_chip_${dictItem.id}"),
-                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                        color = MaterialTheme.colorScheme.surfaceVariant,
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
                                         Box(
@@ -356,7 +364,7 @@ fun HomePrepScreen(
                     CompactVendorPrepCard(
                         vendor = vendor,
                         items = vendorItems,
-                        animateChanges = uiState.appSettings.animationMode != "OFF",
+                        animateChanges = !reduceMotion,
                         onOpenQuickPadForVendor = { onOpenQuickPadForVendor(vendor.id) },
                         onEditItem = onEditItemClick,
                         onDeleteItem = onDeleteItemClick
@@ -372,6 +380,7 @@ fun HomePrepScreen(
                 .align(Alignment.BottomEnd)
                 .padding(horizontal = 16.dp, vertical = 14.dp)
                 .heightIn(min = 48.dp)
+                .tactilePressScale()
                 .ambientCardShadow(shape = fabShape, elevation = 8.dp)
                 .clip(fabShape)
                 .clickable {
@@ -491,17 +500,17 @@ private fun CompactVendorPrepCard(
                             val absPending = kotlin.math.abs(vendor.pendingBalanceDirhams)
                             Surface(
                                 color = if (isVendorOwingMe) {
-                                    MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.75f)
+                                    MaterialTheme.colorScheme.tertiaryContainer
                                 } else {
-                                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.75f)
+                                    MaterialTheme.colorScheme.errorContainer
                                 },
                                 shape = RoundedCornerShape(6.dp)
                             ) {
                                 Text(
                                     text = if (isVendorOwingMe) {
-                                        "بقا ليا عندو: ${CurrencyFormatter.formatDirhams(absPending)}"
+                                        "↑ بقا ليا عندو: ${CurrencyFormatter.formatDirhams(absPending)}"
                                     } else {
-                                        "بقا ليه عندي: ${CurrencyFormatter.formatDirhams(absPending)}"
+                                        "↓ بقا ليه عندي: ${CurrencyFormatter.formatDirhams(absPending)}"
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (isVendorOwingMe) {

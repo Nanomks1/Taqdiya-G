@@ -180,7 +180,7 @@ fun DictionaryDialog(
                         OutlinedTextField(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
-                            placeholder = { Text("ابحث بمرونة (مثال: اتاي، أتاي، جافيل...)") },
+                            placeholder = { Text("ابحث بمرونة (مثال: اتاي، أتاي، جافيل…)") },
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Outlined.Search,

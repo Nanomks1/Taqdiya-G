@@ -79,11 +79,13 @@ import az.pdr.taqdiya2.ui.components.VendorIconMapper
 import az.pdr.taqdiya2.ui.components.VendorItemPricingSheet
 import az.pdr.taqdiya2.ui.components.VendorPendingBalanceSheet
 import az.pdr.taqdiya2.ui.theme.LocalIsDarkTheme
+import az.pdr.taqdiya2.ui.theme.LocalReduceMotion
 import az.pdr.taqdiya2.ui.theme.ambientCardBorder
 import az.pdr.taqdiya2.ui.theme.ambientCardShadow
 import az.pdr.taqdiya2.ui.theme.heroPrimaryContainerColor
 import az.pdr.taqdiya2.ui.theme.heroPrimaryContentColor
 import az.pdr.taqdiya2.ui.theme.heroPrimaryDarkBorder
+import az.pdr.taqdiya2.ui.theme.tactilePressScale
 import az.pdr.taqdiya2.ui.viewmodel.HomePrepUiState
 import az.pdr.taqdiya2.util.CurrencyFormatter
 import az.pdr.taqdiya2.util.PriceEvaluation
@@ -237,7 +239,7 @@ fun AtVendorScreen(
                     ) {
                         Icon(Icons.Outlined.ReceiptLong, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("+ تسجيل مصروف عابر (خبز، طاكسي...)", style = MaterialTheme.typography.labelLarge)
+                        Text("+ تسجيل مصروف عابر (خبز، طاكسي…)", style = MaterialTheme.typography.labelLarge)
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     Button(
@@ -266,6 +268,7 @@ fun AtVendorScreen(
         )
         val tabsListState = rememberLazyListState()
         val coroutineScope = rememberCoroutineScope()
+        val reduceMotion = LocalReduceMotion.current
         var programmaticTargetPage by remember { mutableStateOf<Int?>(null) }
 
         // Sync pager swipe -> ViewModel selected vendor once settled
@@ -285,21 +288,30 @@ fun AtVendorScreen(
         }
 
         // Auto-scroll pinned vendor tab strip whenever current page changes
-        LaunchedEffect(pagerState.currentPage, vendorsWithItems.size) {
+        LaunchedEffect(pagerState.currentPage, vendorsWithItems.size, reduceMotion) {
             if (pagerState.currentPage in vendorsWithItems.indices) {
-                tabsListState.animateScrollToItem(pagerState.currentPage)
+                if (reduceMotion) {
+                    tabsListState.scrollToItem(pagerState.currentPage)
+                } else {
+                    tabsListState.animateScrollToItem(pagerState.currentPage)
+                }
             }
         }
 
         // Sync external selectedVendor changes -> pager page
-        LaunchedEffect(selectedIndex, vendorsWithItems.size) {
+        LaunchedEffect(selectedIndex, vendorsWithItems.size, reduceMotion) {
             if (selectedIndex in vendorsWithItems.indices &&
                 pagerState.currentPage != selectedIndex &&
                 !pagerState.isScrollInProgress &&
                 programmaticTargetPage == null
             ) {
-                pagerState.animateScrollToPage(selectedIndex)
-                tabsListState.animateScrollToItem(selectedIndex)
+                if (reduceMotion) {
+                    pagerState.scrollToPage(selectedIndex)
+                    tabsListState.scrollToItem(selectedIndex)
+                } else {
+                    pagerState.animateScrollToPage(selectedIndex)
+                    tabsListState.animateScrollToItem(selectedIndex)
+                }
             }
         }
 
@@ -366,11 +378,12 @@ fun AtVendorScreen(
                         Surface(
                             modifier = Modifier
                                 .heightIn(min = 30.dp)
+                                .tactilePressScale()
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable(onClick = onToggleKeepScreenAwake)
                                 .testTag("toggle_keep_screen_awake_button"),
                             color = if (uiState.keepScreenAwakeInMarket) {
-                                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f)
+                                MaterialTheme.colorScheme.tertiaryContainer
                             } else {
                                 MaterialTheme.colorScheme.surface
                             },
@@ -431,6 +444,7 @@ fun AtVendorScreen(
                         Surface(
                             modifier = Modifier
                                 .heightIn(min = 36.dp)
+                                .tactilePressScale()
                                 .ambientCardShadow(
                                     shape = pillShape,
                                     elevation = if (isSelected) 3.dp else 1.dp
@@ -442,7 +456,11 @@ fun AtVendorScreen(
                                     programmaticTargetPage = index
                                     coroutineScope.launch {
                                         try {
-                                            pagerState.animateScrollToPage(index)
+                                            if (reduceMotion) {
+                                                pagerState.scrollToPage(index)
+                                            } else {
+                                                pagerState.animateScrollToPage(index)
+                                            }
                                         } finally {
                                             programmaticTargetPage = null
                                         }
@@ -451,7 +469,7 @@ fun AtVendorScreen(
                                 .testTag("market_vendor_tab_${vendor.id}"),
                             color = when {
                                 isSelected -> selectedContainer
-                                vAllDone -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.75f)
+                                vAllDone -> MaterialTheme.colorScheme.tertiaryContainer
                                 else -> MaterialTheme.colorScheme.surface
                             },
                             border = if (isSelected) heroPrimaryDarkBorder() else ambientCardBorder(),
@@ -545,6 +563,7 @@ fun AtVendorScreen(
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .tactilePressScale(targetScale = 0.985f)
                                     .ambientCardShadow(shape = bannerShape, elevation = 3.dp)
                                     .clip(bannerShape)
                                     .clickable {
@@ -553,9 +572,9 @@ fun AtVendorScreen(
                                     }
                                     .testTag("vendor_pending_balance_banner"),
                                 color = if (isVendorOwingMe) {
-                                    MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f)
+                                    MaterialTheme.colorScheme.tertiaryContainer
                                 } else {
-                                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f)
+                                    MaterialTheme.colorScheme.errorContainer
                                 },
                                 shape = bannerShape
                             ) {
@@ -583,9 +602,9 @@ fun AtVendorScreen(
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
                                             text = if (isVendorOwingMe) {
-                                                "تذكير: بقا ليا عندو ${CurrencyFormatter.formatDirhams(absPending)}$rialPendingSuffix"
+                                                "↑ تذكير: بقا ليا عندو ${CurrencyFormatter.formatDirhams(absPending)}$rialPendingSuffix"
                                             } else {
-                                                "تذكير: بقا ليه عندي ${CurrencyFormatter.formatDirhams(absPending)}$rialPendingSuffix"
+                                                "↓ تذكير: بقا ليه عندي ${CurrencyFormatter.formatDirhams(absPending)}$rialPendingSuffix"
                                             },
                                             style = MaterialTheme.typography.labelLarge,
                                             color = if (isVendorOwingMe) {
@@ -1020,7 +1039,7 @@ fun AtVendorScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
 
                                 Surface(
-                                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
                                     shape = RoundedCornerShape(10.dp)
                                 ) {
                                     Column(
@@ -1064,6 +1083,7 @@ fun AtVendorScreen(
                                     modifier = Modifier
                                         .weight(1f)
                                         .heightIn(min = 38.dp)
+                                        .tactilePressScale()
                                         .testTag("open_confirm_vendor_payment_button"),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
                                     colors = ButtonDefaults.buttonColors(
@@ -1112,13 +1132,14 @@ fun AtVendorScreen(
                                 Surface(
                                     modifier = Modifier
                                         .heightIn(min = 38.dp)
+                                        .tactilePressScale()
                                         .clip(RoundedCornerShape(10.dp))
                                         .clickable {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                             onResetVendorPaymentAndBasket(activeBarVendor, true)
                                         }
                                         .testTag("reset_vendor_payment_bar_button"),
-                                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+                                    color = MaterialTheme.colorScheme.errorContainer,
                                     shape = RoundedCornerShape(10.dp)
                                 ) {
                                     Row(

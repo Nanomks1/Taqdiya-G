@@ -41,6 +41,7 @@ import az.pdr.taqdiya2.ui.theme.ambientCardShadow
 import az.pdr.taqdiya2.ui.theme.heroPrimaryContainerColor
 import az.pdr.taqdiya2.ui.theme.heroPrimaryContentColor
 import az.pdr.taqdiya2.ui.theme.heroPrimaryDarkBorder
+import az.pdr.taqdiya2.ui.theme.tactilePressScale
 import az.pdr.taqdiya2.util.CurrencyFormatter
 
 @Composable
@@ -89,8 +90,8 @@ fun TopPocketBar(
                     )
 
                     Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.78f),
-                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(7.dp),
                         modifier = Modifier.testTag("top_bar_missing_count_badge")
                     ) {
                         Text(
@@ -115,6 +116,7 @@ fun TopPocketBar(
                     Surface(
                         modifier = Modifier
                             .heightIn(min = 30.dp)
+                            .tactilePressScale()
                             .ambientCardShadow(shape = pillShape, elevation = 1.dp)
                             .clip(pillShape)
                             .clickable(onClick = onShareListClick)
@@ -148,6 +150,7 @@ fun TopPocketBar(
                     Surface(
                         modifier = Modifier
                             .heightIn(min = 30.dp)
+                            .tactilePressScale()
                             .ambientCardShadow(shape = pillShape, elevation = 1.dp)
                             .clip(pillShape)
                             .clickable(onClick = onOpenToolsSheetClick)
@@ -181,6 +184,7 @@ fun TopPocketBar(
                     Surface(
                         modifier = Modifier
                             .size(30.dp)
+                            .tactilePressScale()
                             .ambientCardShadow(shape = pillShape, elevation = 1.dp)
                             .clip(pillShape)
                             .clickable(onClick = onOpenSettingsClick)
@@ -203,8 +207,8 @@ fun TopPocketBar(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // Slim Pocket Hero Strip ("الباقي في الجيب الآن")
-            val heroShape = RoundedCornerShape(13.dp)
+            // Slim Pocket Hero Strip ("الباقي في الجيب الآن") — concentric 15.dp = 9.dp inner + 6.dp pad
+            val heroShape = RoundedCornerShape(15.dp)
             val heroContainer = heroPrimaryContainerColor()
             val heroContent = heroPrimaryContentColor()
             val isPocketUnset = initialPocketDirhams <= 0.0 && totalActualSpentDirhams <= 0.0
@@ -212,6 +216,7 @@ fun TopPocketBar(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .tactilePressScale(targetScale = 0.985f)
                     .ambientCardShadow(shape = heroShape, elevation = 4.dp)
                     .clip(heroShape)
                     .clickable(onClick = onEditBudgetClick)
@@ -257,7 +262,7 @@ fun TopPocketBar(
                                     else -> "الباقي في الجيب الآن"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
-                                color = heroContent.copy(alpha = 0.90f),
+                                color = heroContent.copy(alpha = 0.94f),
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -310,12 +315,13 @@ fun TopPocketBar(
                         Box(
                             modifier = Modifier
                                 .size(30.dp)
+                                .tactilePressScale()
                                 .clip(RoundedCornerShape(9.dp))
                                 .background(
                                     if (privacyMaskAmounts) {
                                         MaterialTheme.colorScheme.secondary
                                     } else {
-                                        heroContent.copy(alpha = 0.16f)
+                                        heroContent.copy(alpha = 0.18f)
                                     }
                                 )
                                 .clickable(onClick = onTogglePrivacyMask)
@@ -371,7 +377,7 @@ fun TopPocketBar(
         }
     }
     HorizontalDivider(
-        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f),
+        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.36f),
         thickness = 0.6.dp
     )
 }

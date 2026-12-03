@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import az.pdr.taqdiya2.ui.theme.LocalIsDarkTheme
+import az.pdr.taqdiya2.ui.theme.tactilePressScale
 
 /**
  * Calm outlined action pill matching the ultra-clean 8E visual style:
@@ -61,6 +62,7 @@ fun CalmOutlinedActionButton(
     Surface(
         modifier = modifier
             .heightIn(min = minHeight)
+            .tactilePressScale()
             .clip(pillShape)
             .clickable(onClick = onClick),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.44f else 0.42f),
@@ -113,6 +115,7 @@ fun CalmTintedCardButton(
     Surface(
         modifier = modifier
             .heightIn(min = 46.dp)
+            .tactilePressScale()
             .clip(buttonShape)
             .clickable(onClick = onClick),
         color = accentColor.copy(alpha = if (isDark) 0.16f else 0.09f),
@@ -162,6 +165,7 @@ fun CalmNeutralCardButton(
     Surface(
         modifier = modifier
             .heightIn(min = 46.dp)
+            .tactilePressScale()
             .clip(buttonShape)
             .clickable(onClick = onClick),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.35f else 0.30f),
@@ -211,9 +215,9 @@ fun CleanShoppingItemHeaderRow(
     deleteTestTag: String? = null
 ) {
     val isDark = LocalIsDarkTheme.current
-    val mutedIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
-    val verticalDividerColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(
-        alpha = if (isDark) 0.34f else 0.28f
+    val mutedIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f)
+    val verticalDividerColor = MaterialTheme.colorScheme.outline.copy(
+        alpha = if (isDark) 0.72f else 0.78f
     )
 
     Row(
@@ -256,7 +260,7 @@ fun CleanShoppingItemHeaderRow(
                 Text(
                     text = itemNote,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.94f),
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -320,7 +324,7 @@ fun CompactPrepItemRow(
     deleteTestTag: String? = null
 ) {
     val isDark = LocalIsDarkTheme.current
-    val mutedIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+    val mutedIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f)
 
     Row(
         modifier = modifier
@@ -378,10 +382,10 @@ fun CompactPrepItemRow(
 
         Spacer(modifier = Modifier.width(4.dp))
 
-        // Left (RTL end): Compact Edit & Delete Icon Buttons
+        // Left (RTL end): Compact Edit & Delete Icon Buttons with 4.dp safe clearance
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(0.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             IconButton(
                 onClick = onEditClick,

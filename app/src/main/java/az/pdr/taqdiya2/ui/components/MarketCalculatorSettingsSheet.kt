@@ -579,7 +579,7 @@ fun MarketCalculatorSettingsSheet(
 
                     MarketToolSwitchRow(
                         title = "إظهار خيار ثمن التنقية للسمك والدجاج",
-                        subtitle = "إظهار أزرار (+2 درهم، +3 درهم...) لتنقية الحوت والدجاج في تبويب الوزن",
+                        subtitle = "إظهار أزرار (+2 درهم، +3 درهم…) لتنقية الحوت والدجاج في تبويب الوزن",
                         checked = settings.showCleaningFeeOption,
                         onToggle = onToggleShowCleaningFeeOption,
                         testTag = "toggle_show_cleaning_fee"

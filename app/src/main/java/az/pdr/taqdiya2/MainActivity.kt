@@ -94,6 +94,7 @@ import az.pdr.taqdiya2.ui.components.VendorManagerDialog
 import az.pdr.taqdiya2.ui.screens.AtVendorScreen
 import az.pdr.taqdiya2.ui.screens.HomePrepScreen
 import az.pdr.taqdiya2.ui.screens.PocketAuditScreen
+import az.pdr.taqdiya2.ui.theme.LocalReduceMotion
 import az.pdr.taqdiya2.ui.theme.TaqdiyaTheme
 import az.pdr.taqdiya2.ui.viewmodel.HomePrepViewModel
 import android.content.Intent
@@ -208,7 +209,8 @@ class MainActivity : ComponentActivity() {
                 themeMode = uiState.appSettings.themeMode,
                 uiScaleMode = uiState.appSettings.uiScaleMode,
                 colorPalette = uiState.appSettings.colorPalette,
-                fontFamilyKey = uiState.appSettings.fontFamilyKey
+                fontFamilyKey = uiState.appSettings.fontFamilyKey,
+                animationMode = uiState.appSettings.animationMode
             ) {
                 TaqdiyaApp(
                     viewModel = viewModel,
@@ -363,7 +365,7 @@ fun TaqdiyaApp(
                 val result = snackbarHostState.showSnackbar(
                     message = undoAction.message,
                     actionLabel = "تراجع الآن",
-                    duration = SnackbarDuration.Short
+                    duration = SnackbarDuration.Long
                 )
                 if (result == SnackbarResult.ActionPerformed) {
                     viewModel.performUndo(undoAction)
@@ -572,7 +574,7 @@ fun TaqdiyaApp(
             }
         }
     ) { innerPadding ->
-        val animMode = uiState.appSettings.animationMode
+        val reduceMotion = LocalReduceMotion.current
         val renderTabContent: @Composable (Int) -> Unit = { tabIndex ->
             when (tabIndex) {
                 0 -> {
@@ -661,7 +663,7 @@ fun TaqdiyaApp(
             }
         }
 
-        if (animMode == "OFF") {
+        if (reduceMotion) {
             renderTabContent(selectedTab)
         } else {
             androidx.compose.animation.Crossfade(

@@ -1,6 +1,10 @@
 package az.pdr.taqdiya2.ui.theme
 
 import android.app.Activity
+import android.provider.Settings
+import androidx.compose.animation.core.EaseOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,12 +17,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
@@ -29,6 +41,39 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
 val LocalIsDarkTheme = compositionLocalOf { false }
+val LocalReduceMotion = compositionLocalOf { false }
+
+/**
+ * Tactile 0.96x press feedback over 150ms ease-out that automatically
+ * disables itself when reduced motion is active or the control is disabled.
+ */
+fun Modifier.tactilePressScale(
+    enabled: Boolean = true,
+    targetScale: Float = 0.96f
+): Modifier = composed {
+    if (!enabled || LocalReduceMotion.current) {
+        return@composed this
+    }
+    var isPressed by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) targetScale else 1f,
+        animationSpec = tween(durationMillis = 150, easing = EaseOut),
+        label = "tactile_press_scale"
+    )
+    this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .pointerInput(enabled) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    isPressed = event.changes.any { it.pressed }
+                }
+            }
+        }
+}
 
 @Composable
 fun Modifier.ambientCardShadow(
@@ -300,6 +345,7 @@ fun TaqdiyaTheme(
     uiScaleMode: String = "NORMAL",
     colorPalette: String = "TERRACOTTA",
     fontFamilyKey: String = "IBM_PLEX",
+    animationMode: String = "LIGHT",
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -312,6 +358,17 @@ fun TaqdiyaTheme(
 
     val view = LocalView.current
     val context = view.context
+    val systemReduceMotion = remember(context) {
+        runCatching {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            ) == 0f
+        }.getOrDefault(false)
+    }
+    val reduceMotion = animationMode == "OFF" || systemReduceMotion
+
     if (!view.isInEditMode) {
         SideEffect {
             val window = (context as? Activity)?.window
@@ -349,7 +406,8 @@ fun TaqdiyaTheme(
     CompositionLocalProvider(
         LocalLayoutDirection provides LayoutDirection.Rtl,
         LocalDensity provides scaledDensity,
-        LocalIsDarkTheme provides darkTheme
+        LocalIsDarkTheme provides darkTheme,
+        LocalReduceMotion provides reduceMotion
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

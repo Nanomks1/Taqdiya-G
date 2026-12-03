@@ -477,17 +477,17 @@ fun PocketAuditScreen(
                                     }
                                     Surface(
                                         color = if (isVendorOwingMe) {
-                                            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f)
+                                            MaterialTheme.colorScheme.tertiaryContainer
                                         } else {
-                                            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
+                                            MaterialTheme.colorScheme.errorContainer
                                         },
                                         shape = RoundedCornerShape(9.dp)
                                     ) {
                                         Text(
                                             text = if (isVendorOwingMe) {
-                                                "بقا ليا عندو: ${CurrencyFormatter.formatDirhams(absPending)}$rialSuffix"
+                                                "↑ بقا ليا عندو: ${CurrencyFormatter.formatDirhams(absPending)}$rialSuffix"
                                             } else {
-                                                "بقا ليه عندي: ${CurrencyFormatter.formatDirhams(absPending)}$rialSuffix"
+                                                "↓ بقا ليه عندي: ${CurrencyFormatter.formatDirhams(absPending)}$rialSuffix"
                                             },
                                             style = MaterialTheme.typography.labelMedium,
                                             color = if (isVendorOwingMe) {
@@ -628,7 +628,7 @@ fun PocketAuditScreen(
                                     Text(
                                         text = "خرجت بـ ${CurrencyFormatter.formatPocketDirhams(round.initialPocketDirhams)} | صرفت ${CurrencyFormatter.formatDirhams(round.archivedTotalSpentDirhams)}",
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.94f),
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -646,7 +646,7 @@ fun PocketAuditScreen(
                                     Icon(
                                         imageVector = Icons.Outlined.DeleteOutline,
                                         contentDescription = "حذف الجولة من الأرشيف",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f),
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
