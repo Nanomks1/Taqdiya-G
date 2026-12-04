@@ -116,6 +116,23 @@ object BackupManager {
             put("defaultPricingCurrencyInRials", payload.appSettings.defaultPricingCurrencyInRials)
             put("showCleaningFeeOption", payload.appSettings.showCleaningFeeOption)
             put("showPriceTrendBadges", payload.appSettings.showPriceTrendBadges)
+            put("priceTrendThresholdPercent", payload.appSettings.priceTrendThresholdPercent)
+            put("priceTrendUseLastAsBaseline", payload.appSettings.priceTrendUseLastAsBaseline)
+            put("pocketBudgetPresetsCsv", payload.appSettings.pocketBudgetPresetsCsv)
+            put("cleaningFeePresetsCsv", payload.appSettings.cleaningFeePresetsCsv)
+            put("fixedAmountPresetsCsv", payload.appSettings.fixedAmountPresetsCsv)
+            put("frequentChipsLimit", payload.appSettings.frequentChipsLimit)
+            put("showPreDepartureEstimateStrip", payload.appSettings.showPreDepartureEstimateStrip)
+            put("startupTabMode", payload.appSettings.startupTabMode)
+            put("hapticFeedbackEnabled", payload.appSettings.hapticFeedbackEnabled)
+            put("defaultRoundTitle", payload.appSettings.defaultRoundTitle)
+            put("autoDateRoundTitle", payload.appSettings.autoDateRoundTitle)
+            put("defaultRolloverUnpurchased", payload.appSettings.defaultRolloverUnpurchased)
+            put("autoCarryoverLeftoverPocket", payload.appSettings.autoCarryoverLeftoverPocket)
+            put("autoSettleVendorPendingBalance", payload.appSettings.autoSettleVendorPendingBalance)
+            put("trashRetentionDays", payload.appSettings.trashRetentionDays)
+            put("shareIncludeEstimatedPrices", payload.appSettings.shareIncludeEstimatedPrices)
+            put("shareBulletStyle", payload.appSettings.shareBulletStyle)
         }
         root.put("appSettings", settingsObj)
 
@@ -314,7 +331,46 @@ object BackupManager {
                     autoKeepScreenAwakeInMarket = settingsObj.optBoolean("autoKeepScreenAwakeInMarket", true),
                     defaultPricingCurrencyInRials = settingsObj.optBoolean("defaultPricingCurrencyInRials", false),
                     showCleaningFeeOption = settingsObj.optBoolean("showCleaningFeeOption", true),
-                    showPriceTrendBadges = settingsObj.optBoolean("showPriceTrendBadges", true)
+                    showPriceTrendBadges = settingsObj.optBoolean("showPriceTrendBadges", true),
+                    priceTrendThresholdPercent = settingsObj.optInt("priceTrendThresholdPercent", 5).let {
+                        if (it in listOf(5, 10, 15)) it else 5
+                    },
+                    priceTrendUseLastAsBaseline = settingsObj.optBoolean("priceTrendUseLastAsBaseline", false),
+                    pocketBudgetPresetsCsv = settingsObj.optString(
+                        "pocketBudgetPresetsCsv",
+                        AppSettingsEntity.DEFAULT_POCKET_BUDGET_PRESETS_CSV
+                    ),
+                    cleaningFeePresetsCsv = settingsObj.optString(
+                        "cleaningFeePresetsCsv",
+                        AppSettingsEntity.DEFAULT_CLEANING_FEE_PRESETS_CSV
+                    ),
+                    fixedAmountPresetsCsv = settingsObj.optString(
+                        "fixedAmountPresetsCsv",
+                        AppSettingsEntity.DEFAULT_FIXED_AMOUNT_PRESETS_CSV
+                    ),
+                    frequentChipsLimit = settingsObj.optInt("frequentChipsLimit", 12).let {
+                        if (it in listOf(0, 6, 12, 18)) it else 12
+                    },
+                    showPreDepartureEstimateStrip = settingsObj.optBoolean("showPreDepartureEstimateStrip", true),
+                    startupTabMode = when (val mode = settingsObj.optString("startupTabMode", "PREP")) {
+                        "MARKET", "REMEMBER_LAST", "PREP" -> mode
+                        else -> "PREP"
+                    },
+                    hapticFeedbackEnabled = settingsObj.optBoolean("hapticFeedbackEnabled", true),
+                    defaultRoundTitle = settingsObj.optString("defaultRoundTitle", AppSettingsEntity.DEFAULT_ROUND_TITLE)
+                        .ifBlank { AppSettingsEntity.DEFAULT_ROUND_TITLE },
+                    autoDateRoundTitle = settingsObj.optBoolean("autoDateRoundTitle", false),
+                    defaultRolloverUnpurchased = settingsObj.optBoolean("defaultRolloverUnpurchased", true),
+                    autoCarryoverLeftoverPocket = settingsObj.optBoolean("autoCarryoverLeftoverPocket", true),
+                    autoSettleVendorPendingBalance = settingsObj.optBoolean("autoSettleVendorPendingBalance", true),
+                    trashRetentionDays = settingsObj.optInt("trashRetentionDays", 30).let {
+                        if (it in listOf(7, 15, 30, 60)) it else 30
+                    },
+                    shareIncludeEstimatedPrices = settingsObj.optBoolean("shareIncludeEstimatedPrices", false),
+                    shareBulletStyle = when (val style = settingsObj.optString("shareBulletStyle", "DASH")) {
+                        "DOT", "NUMBER", "DASH" -> style
+                        else -> "DASH"
+                    }
                 )
             } else {
                 AppSettingsEntity()

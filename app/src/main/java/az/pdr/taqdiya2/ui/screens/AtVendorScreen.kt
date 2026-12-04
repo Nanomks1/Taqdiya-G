@@ -806,7 +806,9 @@ fun AtVendorScreen(
                                             purchaseMode = noteIntent.inferredMode,
                                             itemHistory = itemHistory,
                                             fallbackLastPriceDirhams = item.unitPriceDirhams,
-                                            unitSuffixOverride = if (noteIntent.inferredMode == "COUNT") noteIntent.unitSuffix else null
+                                            unitSuffixOverride = if (noteIntent.inferredMode == "COUNT") noteIntent.unitSuffix else null,
+                                            thresholdPercent = uiState.appSettings.priceTrendThresholdPercent,
+                                            useLastAsBaseline = uiState.appSettings.priceTrendUseLastAsBaseline
                                         )
 
                                         WaitingMarketItemRow(
@@ -919,7 +921,9 @@ fun AtVendorScreen(
                                             itemHistory = itemHistory,
                                             excludeShoppingItemId = item.id,
                                             fallbackLastPriceDirhams = 0.0,
-                                            unitSuffixOverride = if (item.purchaseMode == "COUNT") noteIntent.unitSuffix else null
+                                            unitSuffixOverride = if (item.purchaseMode == "COUNT") noteIntent.unitSuffix else null,
+                                            thresholdPercent = uiState.appSettings.priceTrendThresholdPercent,
+                                            useLastAsBaseline = uiState.appSettings.priceTrendUseLastAsBaseline
                                         )
 
                                         PurchasedMarketItemRow(
@@ -1300,6 +1304,7 @@ fun AtVendorScreen(
             vendor = confirmPaymentVendor,
             calculatedItemsTotalDirhams = vCalcTotal,
             existingPayment = vExistingPayment,
+            autoSettlePendingBalance = uiState.appSettings.autoSettleVendorPendingBalance,
             onConfirmPayment = { calcTotal, actualPaid, forgiven, newPending ->
                 onConfirmVendorPayment(
                     confirmPaymentVendor,

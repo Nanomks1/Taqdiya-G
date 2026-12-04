@@ -6,6 +6,8 @@ import androidx.compose.runtime.setValue
 import az.pdr.taqdiya2.data.local.AppSettingsEntity
 import az.pdr.taqdiya2.data.local.ShoppingItemEntity
 import az.pdr.taqdiya2.data.local.VendorEntity
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToLong
@@ -823,11 +825,54 @@ object CurrencyFormatter {
         return tokens.joinToString(" ")
     }
 
+    fun parseMoneyPresetsCsv(csv: String, defaults: List<Double>): List<Double> {
+        val parsed = csv.split(',', '،', ';', '\n')
+            .mapNotNull { token ->
+                token.trim()
+                    .replace(',', '.')
+                    .toDoubleOrNull()
+                    ?.takeIf { it > 0.0 && it <= 100000.0 }
+                    ?.let { roundMoney(it) }
+            }
+            .distinct()
+            .sorted()
+        return if (parsed.isNotEmpty()) parsed else defaults
+    }
+
+    fun formatMoneyPresetsCsv(values: List<Double>): String {
+        return values
+            .filter { it > 0.0 && it <= 100000.0 }
+            .map { roundMoney(it) }
+            .distinct()
+            .sorted()
+            .joinToString(",") { formatAmountPlain(it) }
+    }
+
+    fun resolveDefaultRoundTitle(
+        baseTitle: String,
+        autoDate: Boolean,
+        nowMillis: Long = System.currentTimeMillis()
+    ): String {
+        val cleanBase = baseTitle.trim()
+        if (!autoDate) {
+            return cleanBase.ifEmpty { AppSettingsEntity.DEFAULT_ROUND_TITLE }
+        }
+        val dateText = SimpleDateFormat("EEEE dd/MM", Locale("ar")).format(Date(nowMillis))
+        return if (cleanBase.isEmpty() || cleanBase == AppSettingsEntity.DEFAULT_ROUND_TITLE) {
+            "تقدية $dateText"
+        } else {
+            "$cleanBase - $dateText"
+        }
+    }
+
     fun buildShareText(
         vendors: List<VendorEntity>,
         items: List<ShoppingItemEntity>,
         selectedVendorId: Long? = null,
-        selectedItemIds: Set<Long>? = null
+        selectedItemIds: Set<Long>? = null,
+        bulletStyle: String = "DASH",
+        estimatedItemAmounts: Map<Long, Double> = emptyMap(),
+        includeEstimatedPrices: Boolean = false
     ): String {
         val activeItems = items.filter { !it.isDeleted && !it.isPurchased }
         val vendorFiltered = if (selectedVendorId != null) {
@@ -845,6 +890,19 @@ object CurrencyFormatter {
             return "قائمة التقدية فارغة حالياً."
         }
 
+        fun formatBulletPrefix(index: Int): String = when (bulletStyle) {
+            "DOT" -> "• "
+            "NUMBER" -> "${index + 1}. "
+            else -> "- "
+        }
+
+        fun formatEstimatedSuffix(itemId: Long): String {
+            if (!includeEstimatedPrices) return ""
+            val est = estimatedItemAmounts[itemId] ?: return ""
+            if (est <= 0.0) return ""
+            return " [~${formatDirhams(est)}]"
+        }
+
         val vendorMap = vendors.associateBy { it.id }
         val sb = StringBuilder()
 
@@ -857,6 +915,7 @@ object CurrencyFormatter {
                 if (item.note.isNotBlank()) {
                     sb.append(" (${item.note.trim()})")
                 }
+                sb.append(formatEstimatedSuffix(item.id))
                 sb.append("\n")
             }
         } else {
@@ -867,11 +926,12 @@ object CurrencyFormatter {
             orderedVendors.forEachIndexed { vIndex, vendor ->
                 if (vIndex > 0) sb.append("\n")
                 sb.append("[ ").append(vendor.name).append(" ]\n")
-                grouped[vendor.id].orEmpty().forEach { item ->
-                    sb.append("- ").append(item.name)
+                grouped[vendor.id].orEmpty().forEachIndexed { idx, item ->
+                    sb.append(formatBulletPrefix(idx)).append(item.name)
                     if (item.note.isNotBlank()) {
                         sb.append(" (${item.note.trim()})")
                     }
+                    sb.append(formatEstimatedSuffix(item.id))
                     sb.append("\n")
                 }
             }
@@ -879,17 +939,24 @@ object CurrencyFormatter {
             if (otherItems.isNotEmpty()) {
                 if (orderedVendors.isNotEmpty()) sb.append("\n")
                 sb.append("[ متفرقات ]\n")
-                otherItems.forEach { item ->
-                    sb.append("- ").append(item.name)
+                otherItems.forEachIndexed { idx, item ->
+                    sb.append(formatBulletPrefix(idx)).append(item.name)
                     if (item.note.isNotBlank()) {
                         sb.append(" (${item.note.trim()})")
                     }
+                    sb.append(formatEstimatedSuffix(item.id))
                     sb.append("\n")
                 }
             }
         }
         sb.append("--------------------\n")
         sb.append("المجموع: ${formatItemsCount(filteredItems.size)}")
+        if (includeEstimatedPrices) {
+            val totalEst = filteredItems.sumOf { estimatedItemAmounts[it.id] ?: 0.0 }
+            if (totalEst > 0.0) {
+                sb.append(" • التقدير: ~${formatDirhams(totalEst)}")
+            }
+        }
         return sb.toString()
     }
 }

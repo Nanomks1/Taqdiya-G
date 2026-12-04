@@ -244,6 +244,8 @@ fun ItemPriceHistorySheet(
     vendors: List<VendorEntity>,
     allPriceHistory: List<PriceHistoryEntity>,
     fallbackLastPriceDirhams: Double = 0.0,
+    thresholdPercent: Int = 5,
+    useLastAsBaseline: Boolean = false,
     activeUndo: UndoAction? = null,
     onPerformUndo: (UndoAction) -> Unit = {},
     onDismissUndo: () -> Unit = {},
@@ -267,12 +269,19 @@ fun ItemPriceHistorySheet(
 
     val latestMode = itemRecords.firstOrNull()?.purchaseMode ?: "WEIGHT"
     val latestPrice = itemRecords.firstOrNull()?.unitPriceDirhams ?: fallbackLastPriceDirhams
-    val evaluation = remember(itemRecords, latestPrice, latestMode) {
+    val evaluation = remember(itemRecords, latestPrice, latestMode, thresholdPercent, useLastAsBaseline) {
+        val baselineRecords = if (useLastAsBaseline && itemRecords.size > 1) {
+            itemRecords.drop(1)
+        } else {
+            itemRecords
+        }
         PriceTrendAnalyzer.evaluateItemPrice(
             currentUnitPriceDirhams = latestPrice,
             purchaseMode = latestMode,
-            itemHistory = itemRecords,
-            fallbackLastPriceDirhams = fallbackLastPriceDirhams
+            itemHistory = baselineRecords,
+            fallbackLastPriceDirhams = fallbackLastPriceDirhams,
+            thresholdPercent = thresholdPercent,
+            useLastAsBaseline = useLastAsBaseline
         )
     }
 
@@ -481,14 +490,15 @@ fun ItemPriceHistorySheet(
                     items(itemRecords, key = { "price_rec_${it.id}" }) { record ->
                         val dateStr = dateFormatter.format(Date(record.recordedAt))
                         val barFraction = (record.unitPriceDirhams / maxPriceInList).toFloat().coerceIn(0.18f, 1f)
+                        val ratioThreshold = thresholdPercent.coerceIn(3, 25) / 100.0
                         val recordColor = when {
-                            record.unitPriceDirhams <= avgPriceInList * 0.95 -> TrendLowGreen
-                            record.unitPriceDirhams >= avgPriceInList * 1.05 -> TrendHighRed
+                            record.unitPriceDirhams <= avgPriceInList * (1.0 - ratioThreshold) -> TrendLowGreen
+                            record.unitPriceDirhams >= avgPriceInList * (1.0 + ratioThreshold) -> TrendHighRed
                             else -> TrendNormalAmber
                         }
                         val statusWord = when {
-                            record.unitPriceDirhams <= avgPriceInList * 0.95 -> "رخاء"
-                            record.unitPriceDirhams >= avgPriceInList * 1.05 -> "غلاء"
+                            record.unitPriceDirhams <= avgPriceInList * (1.0 - ratioThreshold) -> "رخاء"
+                            record.unitPriceDirhams >= avgPriceInList * (1.0 + ratioThreshold) -> "غلاء"
                             else -> "مستقر"
                         }
 
@@ -630,6 +640,8 @@ private fun PriceStatBox(
 fun AllItemsPriceTrackerDialog(
     dictionaryItems: List<DictionaryItemEntity>,
     priceHistory: List<PriceHistoryEntity>,
+    thresholdPercent: Int = 5,
+    useLastAsBaseline: Boolean = false,
     onSelectItemForHistory: (DictionaryItemEntity) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -687,14 +699,23 @@ fun AllItemsPriceTrackerDialog(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(filteredItems, key = { "tracker_${it.id}" }) { dictItem ->
-                        val itemHistory = priceHistory.filter { it.normalizedName == dictItem.normalizedName }
+                        val itemHistory = priceHistory
+                            .filter { it.normalizedName == dictItem.normalizedName }
+                            .sortedByDescending { it.recordedAt }
                         val latestMode = itemHistory.firstOrNull()?.purchaseMode ?: "WEIGHT"
                         val latestPrice = itemHistory.firstOrNull()?.unitPriceDirhams ?: dictItem.lastPriceDirhams
+                        val baselineHistory = if (useLastAsBaseline && itemHistory.size > 1) {
+                            itemHistory.drop(1)
+                        } else {
+                            itemHistory
+                        }
                         val evaluation = PriceTrendAnalyzer.evaluateItemPrice(
                             currentUnitPriceDirhams = latestPrice,
                             purchaseMode = latestMode,
-                            itemHistory = itemHistory,
-                            fallbackLastPriceDirhams = dictItem.lastPriceDirhams
+                            itemHistory = baselineHistory,
+                            fallbackLastPriceDirhams = dictItem.lastPriceDirhams,
+                            thresholdPercent = thresholdPercent,
+                            useLastAsBaseline = useLastAsBaseline
                         )
 
                         Surface(

@@ -58,11 +58,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import az.pdr.taqdiya2.data.local.AppSettingsEntity
 import az.pdr.taqdiya2.data.local.DictionaryItemEntity
+import az.pdr.taqdiya2.data.local.PriceHistoryEntity
 import az.pdr.taqdiya2.data.local.ShoppingItemEntity
 import az.pdr.taqdiya2.data.local.VendorEntity
 import az.pdr.taqdiya2.util.CurrencyFormatter
 import az.pdr.taqdiya2.util.ParsedWhatsAppCandidate
+import az.pdr.taqdiya2.util.PendingCostEstimator
 import az.pdr.taqdiya2.util.WhatsAppListParser
 
 enum class ShareDialogTab {
@@ -75,6 +78,8 @@ fun ShareListDialog(
     vendors: List<VendorEntity>,
     shoppingItems: List<ShoppingItemEntity>,
     dictionaryItems: List<DictionaryItemEntity> = emptyList(),
+    priceHistory: List<PriceHistoryEntity> = emptyList(),
+    appSettings: AppSettingsEntity = AppSettingsEntity(),
     initialTab: ShareDialogTab = ShareDialogTab.EXPORT,
     onDismiss: () -> Unit,
     onMessageCopied: (String) -> Unit,
@@ -97,12 +102,45 @@ fun ShareListDialog(
         mutableStateOf(activeMissingItems.map { it.id }.toSet())
     }
 
-    val autoFormattedText = remember(vendors, shoppingItems, selectedVendorId, checkedItemIds) {
+    val estimatedItemAmounts = remember(
+        activeMissingItems,
+        priceHistory,
+        dictionaryItems,
+        appSettings
+    ) {
+        if (!appSettings.shareIncludeEstimatedPrices) {
+            emptyMap()
+        } else {
+            val roundEstimate = PendingCostEstimator.estimatePendingRound(
+                pendingItems = activeMissingItems,
+                priceHistory = priceHistory,
+                dictionaryItems = dictionaryItems,
+                settings = appSettings
+            )
+            roundEstimate.itemEstimates.mapNotNull { (id, est) ->
+                val value = est.estimatedDirhams
+                if (value != null && value > 0.0) id to value else null
+            }.toMap()
+        }
+    }
+
+    val autoFormattedText = remember(
+        vendors,
+        shoppingItems,
+        selectedVendorId,
+        checkedItemIds,
+        appSettings.shareBulletStyle,
+        appSettings.shareIncludeEstimatedPrices,
+        estimatedItemAmounts
+    ) {
         CurrencyFormatter.buildShareText(
             vendors = vendors,
             items = shoppingItems,
             selectedVendorId = selectedVendorId,
-            selectedItemIds = checkedItemIds
+            selectedItemIds = checkedItemIds,
+            bulletStyle = appSettings.shareBulletStyle,
+            estimatedItemAmounts = estimatedItemAmounts,
+            includeEstimatedPrices = appSettings.shareIncludeEstimatedPrices
         )
     }
 

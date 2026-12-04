@@ -689,7 +689,12 @@ fun VendorItemPricingSheet(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            val cleaningOptions = listOf(0.0, 2.0, 3.0, 4.0, 5.0)
+                            val cleaningOptions = remember(appSettings.cleaningFeePresetsCsv) {
+                                listOf(0.0) + CurrencyFormatter.parseMoneyPresetsCsv(
+                                    appSettings.cleaningFeePresetsCsv,
+                                    listOf(2.0, 3.0, 4.0, 5.0)
+                                )
+                            }
                             cleaningOptions.forEach { fee ->
                                 val isFeeSelected = abs(cleaningFeeDirhams - fee) < 0.01
                                 Surface(
@@ -712,7 +717,7 @@ fun VendorItemPricingSheet(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
-                                            text = if (fee == 0.0) "بدون تنقية" else "+${fee.toInt()} درهم",
+                                            text = if (fee == 0.0) "بدون تنقية" else "+${CurrencyFormatter.formatAmountPlain(fee)} درهم",
                                             style = MaterialTheme.typography.labelMedium,
                                             color = if (isFeeSelected) {
                                                 MaterialTheme.colorScheme.onSecondary
@@ -757,7 +762,12 @@ fun VendorItemPricingSheet(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    val fixedPresetsDh = listOf(1, 2, 3, 5, 10, 15, 20, 30)
+                    val fixedPresetsDh = remember(appSettings.fixedAmountPresetsCsv) {
+                        CurrencyFormatter.parseMoneyPresetsCsv(
+                            appSettings.fixedAmountPresetsCsv,
+                            listOf(1.0, 2.0, 3.0, 5.0, 10.0, 15.0, 20.0, 30.0)
+                        )
+                    }
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -765,7 +775,8 @@ fun VendorItemPricingSheet(
                         maxItemsInEachRow = 4
                     ) {
                         fixedPresetsDh.forEach { dhVal ->
-                            val isSelected = abs(unitOrFixedPriceDirhams - dhVal.toDouble()) < 0.01
+                            val isSelected = abs(unitOrFixedPriceDirhams - dhVal) < 0.01
+                            val dhPlain = CurrencyFormatter.formatAmountPlain(dhVal)
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
@@ -773,10 +784,10 @@ fun VendorItemPricingSheet(
                                     .clip(RoundedCornerShape(12.dp))
                                     .clickable {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        priceText = if (inputInRials) (dhVal * 20).toString() else dhVal.toString()
+                                        priceText = if (inputInRials) CurrencyFormatter.dirhamsToRials(dhVal).toString() else dhPlain
                                         replacePriceOnNextTap = true
                                     }
-                                    .testTag("fixed_preset_$dhVal"),
+                                    .testTag("fixed_preset_$dhPlain"),
                                 color = if (isSelected) {
                                     MaterialTheme.colorScheme.tertiary
                                 } else {
@@ -787,7 +798,7 @@ fun VendorItemPricingSheet(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(
-                                        text = "$dhVal درهم",
+                                        text = CurrencyFormatter.formatDirhams(dhVal),
                                         style = MaterialTheme.typography.labelLarge,
                                         color = if (isSelected) {
                                             MaterialTheme.colorScheme.onTertiary
@@ -994,7 +1005,9 @@ fun VendorItemPricingSheet(
                 itemPriceHistory,
                 item.id,
                 fallbackLastPriceDirhams,
-                noteIntent
+                noteIntent,
+                appSettings.priceTrendThresholdPercent,
+                appSettings.priceTrendUseLastAsBaseline
             ) {
                 PriceTrendAnalyzer.evaluateItemPrice(
                     currentUnitPriceDirhams = unitOrFixedPriceDirhams,
@@ -1002,7 +1015,9 @@ fun VendorItemPricingSheet(
                     itemHistory = itemPriceHistory,
                     excludeShoppingItemId = if (item.isPurchased) item.id else null,
                     fallbackLastPriceDirhams = fallbackLastPriceDirhams,
-                    unitSuffixOverride = if (selectedMode == "COUNT") noteIntent.unitSuffix else null
+                    unitSuffixOverride = if (selectedMode == "COUNT") noteIntent.unitSuffix else null,
+                    thresholdPercent = appSettings.priceTrendThresholdPercent,
+                    useLastAsBaseline = appSettings.priceTrendUseLastAsBaseline
                 )
             }
 

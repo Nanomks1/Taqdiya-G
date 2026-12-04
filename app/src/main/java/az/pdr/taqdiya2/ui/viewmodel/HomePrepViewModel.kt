@@ -1585,6 +1585,267 @@ class HomePrepViewModel(
         }
     }
 
+    // --- Configurable App Rules, Presets, Lifecycle, & Share Preferences ---
+    fun updatePriceTrendThresholdPercent(percent: Int) {
+        val safePercent = if (percent in listOf(5, 10, 15)) percent else 5
+        viewModelScope.launch {
+            repository.updateAppSettings { it.copy(priceTrendThresholdPercent = safePercent) }
+            _statusMessages.tryEmit("تم ضبط حساسية مؤشر الغلاء والرخاء على ±$safePercent%")
+        }
+    }
+
+    fun updatePriceTrendUseLastAsBaseline(useLast: Boolean) {
+        viewModelScope.launch {
+            repository.updateAppSettings { it.copy(priceTrendUseLastAsBaseline = useLast) }
+            _statusMessages.tryEmit(
+                if (useLast) "ستتم مقارنة الأثمنة مع آخر ثمن مسجل"
+                else "ستتم مقارنة الأثمنة مع المتوسط العام"
+            )
+        }
+    }
+
+    fun addMoneyPreset(target: String, amountDirhams: Double) {
+        val rounded = CurrencyFormatter.roundMoney(amountDirhams)
+        if (rounded <= 0.0) return
+        viewModelScope.launch {
+            repository.updateAppSettings { settings ->
+                when (target) {
+                    "POCKET" -> {
+                        val list = CurrencyFormatter.parseMoneyPresetsCsv(
+                            settings.pocketBudgetPresetsCsv,
+                            listOf(50.0, 100.0, 150.0, 200.0, 300.0, 500.0)
+                        ) + rounded
+                        settings.copy(pocketBudgetPresetsCsv = CurrencyFormatter.formatMoneyPresetsCsv(list))
+                    }
+                    "CLEANING" -> {
+                        val list = CurrencyFormatter.parseMoneyPresetsCsv(
+                            settings.cleaningFeePresetsCsv,
+                            listOf(2.0, 3.0, 4.0, 5.0)
+                        ) + rounded
+                        settings.copy(cleaningFeePresetsCsv = CurrencyFormatter.formatMoneyPresetsCsv(list))
+                    }
+                    else -> {
+                        val list = CurrencyFormatter.parseMoneyPresetsCsv(
+                            settings.fixedAmountPresetsCsv,
+                            listOf(1.0, 2.0, 3.0, 5.0, 10.0, 15.0, 20.0, 30.0)
+                        ) + rounded
+                        settings.copy(fixedAmountPresetsCsv = CurrencyFormatter.formatMoneyPresetsCsv(list))
+                    }
+                }
+            }
+            _statusMessages.tryEmit("تمت إضافة الاختصار ${CurrencyFormatter.formatDirhams(rounded)}")
+        }
+    }
+
+    fun removeMoneyPreset(target: String, amountDirhams: Double) {
+        viewModelScope.launch {
+            var blockedLast = false
+            repository.updateAppSettings { settings ->
+                when (target) {
+                    "POCKET" -> {
+                        val current = CurrencyFormatter.parseMoneyPresetsCsv(
+                            settings.pocketBudgetPresetsCsv,
+                            listOf(50.0, 100.0, 150.0, 200.0, 300.0, 500.0)
+                        )
+                        val next = current.filterNot { kotlin.math.abs(it - amountDirhams) < 0.009 }
+                        if (next.isEmpty()) {
+                            blockedLast = true
+                            settings
+                        } else {
+                            settings.copy(pocketBudgetPresetsCsv = CurrencyFormatter.formatMoneyPresetsCsv(next))
+                        }
+                    }
+                    "CLEANING" -> {
+                        val current = CurrencyFormatter.parseMoneyPresetsCsv(
+                            settings.cleaningFeePresetsCsv,
+                            listOf(2.0, 3.0, 4.0, 5.0)
+                        )
+                        val next = current.filterNot { kotlin.math.abs(it - amountDirhams) < 0.009 }
+                        if (next.isEmpty()) {
+                            blockedLast = true
+                            settings
+                        } else {
+                            settings.copy(cleaningFeePresetsCsv = CurrencyFormatter.formatMoneyPresetsCsv(next))
+                        }
+                    }
+                    else -> {
+                        val current = CurrencyFormatter.parseMoneyPresetsCsv(
+                            settings.fixedAmountPresetsCsv,
+                            listOf(1.0, 2.0, 3.0, 5.0, 10.0, 15.0, 20.0, 30.0)
+                        )
+                        val next = current.filterNot { kotlin.math.abs(it - amountDirhams) < 0.009 }
+                        if (next.isEmpty()) {
+                            blockedLast = true
+                            settings
+                        } else {
+                            settings.copy(fixedAmountPresetsCsv = CurrencyFormatter.formatMoneyPresetsCsv(next))
+                        }
+                    }
+                }
+            }
+            if (blockedLast) {
+                _statusMessages.tryEmit("يجب الإبقاء على اختصار واحد على الأقل")
+            }
+        }
+    }
+
+    fun resetMoneyPresetsToDefault(target: String) {
+        viewModelScope.launch {
+            repository.updateAppSettings { settings ->
+                when (target) {
+                    "POCKET" -> settings.copy(pocketBudgetPresetsCsv = AppSettingsEntity.DEFAULT_POCKET_BUDGET_PRESETS_CSV)
+                    "CLEANING" -> settings.copy(cleaningFeePresetsCsv = AppSettingsEntity.DEFAULT_CLEANING_FEE_PRESETS_CSV)
+                    else -> settings.copy(fixedAmountPresetsCsv = AppSettingsEntity.DEFAULT_FIXED_AMOUNT_PRESETS_CSV)
+                }
+            }
+            _statusMessages.tryEmit("تمت استعادة الاختصارات الافتراضية")
+        }
+    }
+
+    fun updateFrequentChipsLimit(limit: Int) {
+        val safeLimit = if (limit in listOf(0, 6, 12, 18)) limit else 12
+        viewModelScope.launch {
+            repository.updateAppSettings { it.copy(frequentChipsLimit = safeLimit) }
+            _statusMessages.tryEmit(
+                if (safeLimit == 0) "تم إخفاء شبكة السلع السريعة من شاشة التحضير"
+                else "تم ضبط عدد شرائح السلع السريعة على $safeLimit سلعة"
+            )
+        }
+    }
+
+    fun toggleShowPreDepartureEstimateStrip() {
+        viewModelScope.launch {
+            val updated = repository.updateAppSettings {
+                it.copy(showPreDepartureEstimateStrip = !it.showPreDepartureEstimateStrip)
+            }
+            _statusMessages.tryEmit(
+                if (updated.showPreDepartureEstimateStrip) "تم إظهار شريط تقدير تكلفة النواقص في التحضير"
+                else "تم إخفاء شريط تقدير تكلفة النواقص لتوسيع المساحة"
+            )
+        }
+    }
+
+    fun updateStartupTabMode(mode: String) {
+        val safeMode = when (mode) {
+            "MARKET", "REMEMBER_LAST", "PREP" -> mode
+            else -> "PREP"
+        }
+        viewModelScope.launch {
+            repository.updateAppSettings { it.copy(startupTabMode = safeMode) }
+            val label = when (safeMode) {
+                "MARKET" -> "عند البائع مباشرة"
+                "REMEMBER_LAST" -> "آخر تبويب مفتوح"
+                else -> "التحضير دائماً"
+            }
+            _statusMessages.tryEmit("تم ضبط شاشة فتح التطبيق على: $label")
+        }
+    }
+
+    fun toggleHapticFeedbackEnabled() {
+        viewModelScope.launch {
+            val updated = repository.updateAppSettings {
+                it.copy(hapticFeedbackEnabled = !it.hapticFeedbackEnabled)
+            }
+            _statusMessages.tryEmit(
+                if (updated.hapticFeedbackEnabled) "تم تفعيل اهتزاز اللمس عند الضغط والحساب"
+                else "تم إيقاف اهتزاز اللمس"
+            )
+        }
+    }
+
+    fun updateDefaultRoundTitle(title: String) {
+        val clean = title.trim().ifEmpty { AppSettingsEntity.DEFAULT_ROUND_TITLE }
+        viewModelScope.launch {
+            repository.updateAppSettings { it.copy(defaultRoundTitle = clean) }
+            _statusMessages.tryEmit("تم تحديث الاسم الافتراضي للجولة الجديدة")
+        }
+    }
+
+    fun toggleAutoDateRoundTitle() {
+        viewModelScope.launch {
+            val updated = repository.updateAppSettings {
+                it.copy(autoDateRoundTitle = !it.autoDateRoundTitle)
+            }
+            _statusMessages.tryEmit(
+                if (updated.autoDateRoundTitle) "سيُضاف اليوم والتاريخ تلقائياً لعنوان الجولة الجديدة"
+                else "تم الاكتفاء بالعنوان الثابت للجولة الجديدة"
+            )
+        }
+    }
+
+    fun toggleDefaultRolloverUnpurchased() {
+        viewModelScope.launch {
+            val updated = repository.updateAppSettings {
+                it.copy(defaultRolloverUnpurchased = !it.defaultRolloverUnpurchased)
+            }
+            _statusMessages.tryEmit(
+                if (updated.defaultRolloverUnpurchased) "سيتم تفعيل ترحيل النواقص تلقائياً عند إنهاء الجولة"
+                else "سيكون ترحيل النواقص غير مفعّل افتراضياً عند إنهاء الجولة"
+            )
+        }
+    }
+
+    fun toggleAutoCarryoverLeftoverPocket() {
+        viewModelScope.launch {
+            val updated = repository.updateAppSettings {
+                it.copy(autoCarryoverLeftoverPocket = !it.autoCarryoverLeftoverPocket)
+            }
+            _statusMessages.tryEmit(
+                if (updated.autoCarryoverLeftoverPocket) "سيتم اقتراح الباقي في الجيب تلقائياً للجولة القادمة"
+                else "ستبدأ الجولة القادمة باقتراح ميزانية جديدة (0 درهم)"
+            )
+        }
+    }
+
+    fun toggleAutoSettleVendorPendingBalance() {
+        viewModelScope.launch {
+            val updated = repository.updateAppSettings {
+                it.copy(autoSettleVendorPendingBalance = !it.autoSettleVendorPendingBalance)
+            }
+            _statusMessages.tryEmit(
+                if (updated.autoSettleVendorPendingBalance) "سيتم تصفية الصرف العالق تلقائياً عند الدفع للبائع"
+                else "سيُترك الصرف العالق منفصلاً افتراضياً حتى تفعّله يدوياً"
+            )
+        }
+    }
+
+    fun updateTrashRetentionDays(days: Int) {
+        val safeDays = if (days in listOf(7, 15, 30, 60)) days else 30
+        viewModelScope.launch {
+            repository.updateAppSettings { it.copy(trashRetentionDays = safeDays) }
+            repository.purgeExpiredTrashOlderThanDays(safeDays)
+            _statusMessages.tryEmit("تم ضبط مدة حفظ المحذوفات على $safeDays يوماً")
+        }
+    }
+
+    fun toggleShareIncludeEstimatedPrices() {
+        viewModelScope.launch {
+            val updated = repository.updateAppSettings {
+                it.copy(shareIncludeEstimatedPrices = !it.shareIncludeEstimatedPrices)
+            }
+            _statusMessages.tryEmit(
+                if (updated.shareIncludeEstimatedPrices) "سيتم تضمين الأثمنة التقديرية في قائمة واتساب"
+                else "تم الاكتفاء بأسماء السلع والملاحظات في قائمة واتساب"
+            )
+        }
+    }
+
+    fun updateShareBulletStyle(style: String) {
+        val safeStyle = when (style) {
+            "DOT", "NUMBER", "DASH" -> style
+            else -> "DASH"
+        }
+        viewModelScope.launch {
+            repository.updateAppSettings { it.copy(shareBulletStyle = safeStyle) }
+            val label = when (safeStyle) {
+                "DOT" -> "نقطة (•)"
+                "NUMBER" -> "أرقام (1.)"
+                else -> "شرطة (-)"
+            }
+            _statusMessages.tryEmit("تم ضبط تنسيق أسطر واتساب على: $label")
+        }
+    }
+
     // --- Trash Bin Recovery & Permanent Deletion ---
     fun restoreFromTrashShoppingItem(item: ShoppingItemEntity) {
         viewModelScope.launch {

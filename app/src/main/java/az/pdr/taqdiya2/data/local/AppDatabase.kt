@@ -18,7 +18,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PriceHistoryEntity::class,
         AppSettingsEntity::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -97,6 +97,28 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN priceTrendThresholdPercent INTEGER NOT NULL DEFAULT 5")
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN priceTrendUseLastAsBaseline INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN pocketBudgetPresetsCsv TEXT NOT NULL DEFAULT '${AppSettingsEntity.DEFAULT_POCKET_BUDGET_PRESETS_CSV}'")
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN cleaningFeePresetsCsv TEXT NOT NULL DEFAULT '${AppSettingsEntity.DEFAULT_CLEANING_FEE_PRESETS_CSV}'")
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN fixedAmountPresetsCsv TEXT NOT NULL DEFAULT '${AppSettingsEntity.DEFAULT_FIXED_AMOUNT_PRESETS_CSV}'")
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN frequentChipsLimit INTEGER NOT NULL DEFAULT 12")
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN showPreDepartureEstimateStrip INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN startupTabMode TEXT NOT NULL DEFAULT 'PREP'")
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN hapticFeedbackEnabled INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN defaultRoundTitle TEXT NOT NULL DEFAULT '${AppSettingsEntity.DEFAULT_ROUND_TITLE}'")
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN autoDateRoundTitle INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN defaultRolloverUnpurchased INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN autoCarryoverLeftoverPocket INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN autoSettleVendorPendingBalance INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN trashRetentionDays INTEGER NOT NULL DEFAULT 30")
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN shareIncludeEstimatedPrices INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN shareBulletStyle TEXT NOT NULL DEFAULT 'DASH'")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -113,7 +135,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_6_7,
                         MIGRATION_7_8,
                         MIGRATION_8_9,
-                        MIGRATION_9_10
+                        MIGRATION_9_10,
+                        MIGRATION_10_11
                     )
                     .build()
                 INSTANCE = instance

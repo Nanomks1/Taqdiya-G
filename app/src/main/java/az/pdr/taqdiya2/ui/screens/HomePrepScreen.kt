@@ -115,8 +115,9 @@ fun HomePrepScreen(
         uiState.vendors.filter { it.id in ids }
     }
 
-    val starterFrequentItems = remember(uiState.dictionaryItems) {
-        uiState.dictionaryItems.take(12)
+    val frequentLimit = uiState.appSettings.frequentChipsLimit.coerceIn(0, 18)
+    val starterFrequentItems = remember(uiState.dictionaryItems, frequentLimit) {
+        if (frequentLimit <= 0) emptyList() else uiState.dictionaryItems.take(frequentLimit)
     }
 
     Box(
@@ -356,9 +357,9 @@ fun HomePrepScreen(
                 }
             }
 
-            // 1.5 Pre-Departure Pending Cost Estimate Strip (shown only when estimated cost > 0)
+            // 1.5 Pre-Departure Pending Cost Estimate Strip (shown when enabled & estimated cost > 0)
             val estimate = uiState.pendingCostEstimate
-            if (estimate.hasAnyEstimate) {
+            if (uiState.appSettings.showPreDepartureEstimateStrip && estimate.hasAnyEstimate) {
                 item(key = "pending_cost_estimate_strip") {
                     val projectedTotal = CurrencyFormatter.roundMoney(
                         uiState.totalActualSpentDirhams + estimate.totalEstimatedDirhams
@@ -465,53 +466,59 @@ fun HomePrepScreen(
                                 .padding(14.dp)
                         ) {
                             Text(
-                                text = "كناش النواقص جاهز. اضغط على أي غرض لإضافته فوراً:",
+                                text = if (starterFrequentItems.isEmpty()) {
+                                    "كناش النواقص جاهز. اضغط «+ إضافة سريعة» لبدء القائمة:"
+                                } else {
+                                    "كناش النواقص جاهز. اضغط على أي غرض لإضافته فوراً:"
+                                },
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Bold
                             )
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Text(
-                                text = "بلمسة واحدة يتوزع كل غرض تلقائياً على البائع المخصص له:",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            if (starterFrequentItems.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(3.dp))
+                                Text(
+                                    text = "بلمسة واحدة يتوزع كل غرض تلقائياً على البائع المخصص له:",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
 
-                            Spacer(modifier = Modifier.height(10.dp))
+                                Spacer(modifier = Modifier.height(10.dp))
 
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                maxItemsInEachRow = 3
-                            ) {
-                                starterFrequentItems.forEach { dictItem ->
-                                    Surface(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 48.dp)
-                                            .tactilePressScale()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .clickable {
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                onQuickAddDictionaryItem(dictItem)
-                                            }
-                                            .testTag("quick_chip_${dictItem.id}"),
-                                        color = MaterialTheme.colorScheme.surfaceVariant,
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                            contentAlignment = Alignment.Center
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    maxItemsInEachRow = 3
+                                ) {
+                                    starterFrequentItems.forEach { dictItem ->
+                                        Surface(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                                .tactilePressScale()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .clickable {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    onQuickAddDictionaryItem(dictItem)
+                                                }
+                                                .testTag("quick_chip_${dictItem.id}"),
+                                            color = MaterialTheme.colorScheme.surfaceVariant,
+                                            shape = RoundedCornerShape(12.dp)
                                         ) {
-                                            Text(
-                                                text = "+ ${dictItem.name}",
-                                                style = MaterialTheme.typography.labelLarge,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                fontWeight = FontWeight.Bold,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
+                                            Box(
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = "+ ${dictItem.name}",
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
                                         }
                                     }
                                 }

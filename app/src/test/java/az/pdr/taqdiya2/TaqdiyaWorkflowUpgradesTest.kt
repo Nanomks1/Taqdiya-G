@@ -4,15 +4,20 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import az.pdr.taqdiya2.data.local.AppDatabase
+import az.pdr.taqdiya2.data.local.AppSettingsEntity
 import az.pdr.taqdiya2.data.local.DictionaryItemEntity
 import az.pdr.taqdiya2.data.local.PriceHistoryEntity
 import az.pdr.taqdiya2.data.local.ShoppingItemEntity
 import az.pdr.taqdiya2.data.local.VendorEntity
 import az.pdr.taqdiya2.data.repository.BatchImportEntry
 import az.pdr.taqdiya2.data.repository.TaqdiyaRepository
+import az.pdr.taqdiya2.util.BackupManager
 import az.pdr.taqdiya2.util.CurrencyFormatter
 import az.pdr.taqdiya2.util.EstimateSource
+import az.pdr.taqdiya2.util.FullBackupPayload
 import az.pdr.taqdiya2.util.PendingCostEstimator
+import az.pdr.taqdiya2.util.PriceTrendAnalyzer
+import az.pdr.taqdiya2.util.PriceTrendStatus
 import az.pdr.taqdiya2.util.WhatsAppListParser
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -277,5 +282,174 @@ class TaqdiyaWorkflowUpgradesTest {
             .sortedWith(compareBy<VendorEntity> { it.sortOrder }.thenBy { it.id })
         val marketOrderAfter = reordered.filter { it.id in scopedMarketIds }.map { it.id }
         assertEquals(listOf(v1.id, v4.id, v2.id), marketOrderAfter)
+    }
+
+    @Test
+    fun `price trend analyzer respects configurable threshold sensitivity and baseline mode`() {
+        val history = listOf(
+            PriceHistoryEntity(
+                id = 1L,
+                itemName = "مطيشة",
+                normalizedName = "مطيشه",
+                vendorId = 1L,
+                vendorName = "مول الخضرة",
+                purchaseMode = "WEIGHT",
+                unitPriceDirhams = 10.0, // latest
+                quantity = 1.0,
+                totalPaidDirhams = 10.0,
+                recordedAt = 3000L
+            ),
+            PriceHistoryEntity(
+                id = 2L,
+                itemName = "مطيشة",
+                normalizedName = "مطيشه",
+                vendorId = 1L,
+                vendorName = "مول الخضرة",
+                purchaseMode = "WEIGHT",
+                unitPriceDirhams = 6.0,
+                quantity = 1.0,
+                totalPaidDirhams = 6.0,
+                recordedAt = 2000L
+            )
+        )
+        // Average is 8.0 DH, last is 10.0 DH. Current price = 9.0 DH:
+        // vs Avg (8.0): +12.5% -> EXPENSIVE at 5% and 10%, STABLE at 15%
+        val evalAt5 = PriceTrendAnalyzer.evaluateItemPrice(
+            currentUnitPriceDirhams = 9.0,
+            purchaseMode = "WEIGHT",
+            itemHistory = history,
+            thresholdPercent = 5,
+            useLastAsBaseline = false
+        )
+        assertEquals(PriceTrendStatus.EXPENSIVE, evalAt5.status)
+        assertEquals(8.0, evalAt5.referenceUsualDirhams, 0.001)
+
+        val evalAt15 = PriceTrendAnalyzer.evaluateItemPrice(
+            currentUnitPriceDirhams = 9.0,
+            purchaseMode = "WEIGHT",
+            itemHistory = history,
+            thresholdPercent = 15,
+            useLastAsBaseline = false
+        )
+        assertEquals(PriceTrendStatus.STABLE, evalAt15.status)
+
+        // vs Last (10.0): -10.0% -> CHEAPER at 10%
+        val evalLastBaseline = PriceTrendAnalyzer.evaluateItemPrice(
+            currentUnitPriceDirhams = 9.0,
+            purchaseMode = "WEIGHT",
+            itemHistory = history,
+            thresholdPercent = 10,
+            useLastAsBaseline = true
+        )
+        assertEquals(PriceTrendStatus.CHEAPER, evalLastBaseline.status)
+        assertEquals(10.0, evalLastBaseline.referenceUsualDirhams, 0.001)
+    }
+
+    @Test
+    fun `money presets csv, default round title, share bullet styles and estimated prices roundtrip cleanly`() {
+        val parsed = CurrencyFormatter.parseMoneyPresetsCsv("300, 50, 50, -5, 100.5, abc", listOf(50.0, 100.0))
+        assertEquals(listOf(50.0, 100.5, 300.0), parsed)
+        assertEquals("50,100.5,300", CurrencyFormatter.formatMoneyPresetsCsv(parsed))
+
+        val staticTitle = CurrencyFormatter.resolveDefaultRoundTitle("تقدية الأسبوع", autoDate = false)
+        assertEquals("تقدية الأسبوع", staticTitle)
+
+        val datedTitle = CurrencyFormatter.resolveDefaultRoundTitle("تقدية الأسبوع", autoDate = true, nowMillis = 1700000000000L)
+        assertTrue(datedTitle.startsWith("تقدية الأسبوع - "))
+
+        val vendors = listOf(
+            VendorEntity(id = 1L, name = "العطار", iconKey = "store", sortOrder = 1)
+        )
+        val items = listOf(
+            ShoppingItemEntity(id = 10L, roundId = 1L, vendorId = 1L, name = "أتاي", note = "علبة"),
+            ShoppingItemEntity(id = 11L, roundId = 1L, vendorId = 1L, name = "سكر", note = "2 كيلو")
+        )
+        val shared = CurrencyFormatter.buildShareText(
+            vendors = vendors,
+            items = items,
+            bulletStyle = "NUMBER",
+            estimatedItemAmounts = mapOf(10L to 12.0, 11L to 14.0),
+            includeEstimatedPrices = true
+        )
+        assertTrue(shared.contains("1. أتاي (علبة) [~12 درهم]"))
+        assertTrue(shared.contains("2. سكر (2 كيلو) [~14 درهم]"))
+        assertTrue(shared.contains("التقدير: ~26 درهم"))
+
+        val reimported = WhatsAppListParser.parse(
+            rawText = shared,
+            vendors = vendors,
+            dictionaryItems = emptyList(),
+            existingActiveItems = emptyList(),
+            fallbackVendorId = 1L
+        )
+        assertEquals(2, reimported.size)
+        assertEquals("أتاي", reimported[0].name)
+        assertEquals("علبة", reimported[0].note)
+        assertEquals("سكر", reimported[1].name)
+        assertEquals("2 كيلو", reimported[1].note)
+    }
+
+    @Test
+    fun `backup manager and repository persist all new settings and honor custom trash retention`() = runBlocking {
+        val customSettings = AppSettingsEntity(
+            id = 1,
+            priceTrendThresholdPercent = 15,
+            priceTrendUseLastAsBaseline = true,
+            pocketBudgetPresetsCsv = "100,250,500",
+            cleaningFeePresetsCsv = "3,6",
+            fixedAmountPresetsCsv = "2,5,10,50",
+            frequentChipsLimit = 6,
+            showPreDepartureEstimateStrip = false,
+            startupTabMode = "REMEMBER_LAST",
+            hapticFeedbackEnabled = false,
+            defaultRoundTitle = "تقدية نهاية الأسبوع",
+            autoDateRoundTitle = true,
+            defaultRolloverUnpurchased = false,
+            autoCarryoverLeftoverPocket = false,
+            autoSettleVendorPendingBalance = false,
+            trashRetentionDays = 7,
+            shareIncludeEstimatedPrices = true,
+            shareBulletStyle = "DOT"
+        )
+
+        val payload = FullBackupPayload(
+            exportedAt = 123456L,
+            vendors = listOf(VendorEntity(id = 1L, name = "العطار", iconKey = "store", sortOrder = 1)),
+            rounds = emptyList(),
+            shoppingItems = emptyList(),
+            vendorPayments = emptyList(),
+            passingExpenses = emptyList(),
+            dictionaryItems = emptyList(),
+            priceHistory = emptyList(),
+            appSettings = customSettings
+        )
+        val json = BackupManager.encodeToJson(payload)
+        val decoded = BackupManager.decodeFromJson(json).getOrThrow().appSettings
+
+        assertEquals(15, decoded.priceTrendThresholdPercent)
+        assertTrue(decoded.priceTrendUseLastAsBaseline)
+        assertEquals("100,250,500", decoded.pocketBudgetPresetsCsv)
+        assertEquals("3,6", decoded.cleaningFeePresetsCsv)
+        assertEquals("2,5,10,50", decoded.fixedAmountPresetsCsv)
+        assertEquals(6, decoded.frequentChipsLimit)
+        assertFalse(decoded.showPreDepartureEstimateStrip)
+        assertEquals("REMEMBER_LAST", decoded.startupTabMode)
+        assertFalse(decoded.hapticFeedbackEnabled)
+        assertEquals("تقدية نهاية الأسبوع", decoded.defaultRoundTitle)
+        assertTrue(decoded.autoDateRoundTitle)
+        assertFalse(decoded.defaultRolloverUnpurchased)
+        assertFalse(decoded.autoCarryoverLeftoverPocket)
+        assertFalse(decoded.autoSettleVendorPendingBalance)
+        assertEquals(7, decoded.trashRetentionDays)
+        assertTrue(decoded.shareIncludeEstimatedPrices)
+        assertEquals("DOT", decoded.shareBulletStyle)
+
+        repository.ensureInitialized()
+        repository.updateAppSettings { customSettings }
+        val loaded = db.taqdiyaDao().getAppSettingsOnce()
+        assertNotNull(loaded)
+        assertEquals(7, loaded?.trashRetentionDays)
+        assertEquals("REMEMBER_LAST", loaded?.startupTabMode)
+        assertEquals("تقدية نهاية الأسبوع", loaded?.defaultRoundTitle)
     }
 }

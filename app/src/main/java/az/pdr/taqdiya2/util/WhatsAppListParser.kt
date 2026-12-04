@@ -20,6 +20,7 @@ object WhatsAppListParser {
     private val BRACKET_SECTION_REGEX = Regex("^\\[\\s*(.+?)\\s*]$")
     private val SINGLE_VENDOR_EXPORT_HEADER_REGEX = Regex("^قائمة\\s+التقدية\\s*[-–—]\\s*(.+?):?$")
     private val TRAILING_PARENS_REGEX = Regex("^(.+?)\\s*\\(([^()]+)\\)\\s*$")
+    private val TRAILING_ESTIMATED_PRICE_REGEX = Regex("\\s*\\[~\\s*\\d+(?:[.,]\\d+)?\\s*(?:دراهم|درهم|د\\.م)\\s*]\\s*$")
     private val ITEM_COLON_SPLIT_REGEX = Regex("^(.+?)\\s*[:\\-]\\s+(.+)$")
     private val COMMA_LIST_SPLIT_REGEX = Regex("\\s*(?:[،؛;]|(?<!\\d),(?!\\d))\\s*")
 
@@ -174,7 +175,7 @@ object WhatsAppListParser {
     }
 
     internal fun extractNameAndNote(itemText: String): Pair<String, String> {
-        val clean = itemText.trim()
+        val clean = itemText.trim().replace(TRAILING_ESTIMATED_PRICE_REGEX, "").trim()
 
         // 1. Exported parentheses format: "مطيشة (2 كيلو)"
         TRAILING_PARENS_REGEX.matchEntire(clean)?.let { match ->

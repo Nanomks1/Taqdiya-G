@@ -34,7 +34,9 @@ object PriceTrendAnalyzer {
         itemHistory: List<PriceHistoryEntity>,
         excludeShoppingItemId: Long? = null,
         fallbackLastPriceDirhams: Double = 0.0,
-        unitSuffixOverride: String? = null
+        unitSuffixOverride: String? = null,
+        thresholdPercent: Int = 5,
+        useLastAsBaseline: Boolean = false
     ): PriceEvaluation {
         val validHistory = itemHistory
             .filter { record ->
@@ -80,6 +82,8 @@ object PriceTrendAnalyzer {
 
         val lastPrice = effectivePrices.first()
         val avgPrice = CurrencyFormatter.roundMoney(effectivePrices.average())
+        val referencePrice = if (useLastAsBaseline) lastPrice else avgPrice
+        val referenceLabel = if (useLastAsBaseline) "آخر مرة" else "المعتاد"
         val minPrice = effectivePrices.minOrNull() ?: lastPrice
         val maxPrice = effectivePrices.maxOrNull() ?: lastPrice
         val unitSuffix = when {
@@ -94,29 +98,29 @@ object PriceTrendAnalyzer {
             return PriceEvaluation(
                 status = PriceTrendStatus.STABLE,
                 currentUnitPriceDirhams = 0.0,
-                referenceUsualDirhams = avgPrice,
+                referenceUsualDirhams = referencePrice,
                 lastPriceDirhams = lastPrice,
                 minPriceDirhams = minPrice,
                 maxPriceDirhams = maxPrice,
                 differenceDirhams = 0.0,
                 percentageChange = 0,
                 historyCount = effectivePrices.size,
-                badgeLabel = "المعتاد: ${CurrencyFormatter.formatDirhams(avgPrice)}$unitSuffix",
+                badgeLabel = "$referenceLabel: ${CurrencyFormatter.formatDirhams(referencePrice)}$unitSuffix",
                 headlineText = "آخر ثمن: ${CurrencyFormatter.formatDirhams(lastPrice)} (${CurrencyFormatter.formatRials(lastPrice)})",
                 recommendationText = "المعدل المعتاد: ${CurrencyFormatter.formatDirhams(avgPrice)}$unitSuffix • أدنى ثمن: ${CurrencyFormatter.formatDirhams(minPrice)}"
             )
         }
 
-        val diff = CurrencyFormatter.roundMoney(currentUnitPriceDirhams - avgPrice)
-        val ratio = if (avgPrice > 0.0) (diff / avgPrice) else 0.0
+        val diff = CurrencyFormatter.roundMoney(currentUnitPriceDirhams - referencePrice)
+        val ratio = if (referencePrice > 0.0) (diff / referencePrice) else 0.0
         val pct = (ratio * 100.0).roundToInt()
 
-        // Thresholds: at least 5% change AND at least 0.30 DH difference (for eggs/small items, 0.10 DH if avgPrice < 3 DH)
-        val minAbsDiffThreshold = if (avgPrice <= 3.0) 0.10 else 0.40
+        val thresholdRatio = thresholdPercent.coerceIn(3, 25) / 100.0
+        val minAbsDiffThreshold = if (referencePrice <= 3.0) 0.10 else 0.40
 
         val status = when {
-            ratio <= -0.05 && abs(diff) >= minAbsDiffThreshold -> PriceTrendStatus.CHEAPER
-            ratio >= 0.05 && abs(diff) >= minAbsDiffThreshold -> PriceTrendStatus.EXPENSIVE
+            ratio <= -thresholdRatio && abs(diff) >= minAbsDiffThreshold -> PriceTrendStatus.CHEAPER
+            ratio >= thresholdRatio && abs(diff) >= minAbsDiffThreshold -> PriceTrendStatus.EXPENSIVE
             else -> PriceTrendStatus.STABLE
         }
 
@@ -127,7 +131,7 @@ object PriceTrendAnalyzer {
             PriceTrendStatus.CHEAPER -> PriceEvaluation(
                 status = PriceTrendStatus.CHEAPER,
                 currentUnitPriceDirhams = currentUnitPriceDirhams,
-                referenceUsualDirhams = avgPrice,
+                referenceUsualDirhams = referencePrice,
                 lastPriceDirhams = lastPrice,
                 minPriceDirhams = minPrice,
                 maxPriceDirhams = maxPrice,
@@ -135,14 +139,14 @@ object PriceTrendAnalyzer {
                 percentageChange = pct,
                 historyCount = effectivePrices.size,
                 badgeLabel = "رخاء (${pct}%)",
-                headlineText = "ثمن منخفض عن المعتاد بـ $absDiffFormatted ($absDiffRials)",
-                recommendationText = "فرصة مشجعة لشراء المزيد! المعتاد: ${CurrencyFormatter.formatDirhams(avgPrice)}$unitSuffix (آخر مرة: ${CurrencyFormatter.formatDirhams(lastPrice)})"
+                headlineText = "ثمن منخفض عن $referenceLabel بـ $absDiffFormatted ($absDiffRials)",
+                recommendationText = "فرصة مشجعة لشراء المزيد! $referenceLabel: ${CurrencyFormatter.formatDirhams(referencePrice)}$unitSuffix (أدنى ثمن: ${CurrencyFormatter.formatDirhams(minPrice)})"
             )
 
             PriceTrendStatus.EXPENSIVE -> PriceEvaluation(
                 status = PriceTrendStatus.EXPENSIVE,
                 currentUnitPriceDirhams = currentUnitPriceDirhams,
-                referenceUsualDirhams = avgPrice,
+                referenceUsualDirhams = referencePrice,
                 lastPriceDirhams = lastPrice,
                 minPriceDirhams = minPrice,
                 maxPriceDirhams = maxPrice,
@@ -150,14 +154,14 @@ object PriceTrendAnalyzer {
                 percentageChange = pct,
                 historyCount = effectivePrices.size,
                 badgeLabel = "غلاء (+${pct}%)",
-                headlineText = "ثمن مرتفع عن المعتاد بـ $absDiffFormatted ($absDiffRials)",
-                recommendationText = "اشترِ قدر الحاجة فقط اليوم. المعتاد: ${CurrencyFormatter.formatDirhams(avgPrice)}$unitSuffix (آخر مرة: ${CurrencyFormatter.formatDirhams(lastPrice)})"
+                headlineText = "ثمن مرتفع عن $referenceLabel بـ $absDiffFormatted ($absDiffRials)",
+                recommendationText = "اشترِ قدر الحاجة فقط اليوم. $referenceLabel: ${CurrencyFormatter.formatDirhams(referencePrice)}$unitSuffix (أدنى ثمن: ${CurrencyFormatter.formatDirhams(minPrice)})"
             )
 
             PriceTrendStatus.STABLE, PriceTrendStatus.NO_HISTORY -> PriceEvaluation(
                 status = PriceTrendStatus.STABLE,
                 currentUnitPriceDirhams = currentUnitPriceDirhams,
-                referenceUsualDirhams = avgPrice,
+                referenceUsualDirhams = referencePrice,
                 lastPriceDirhams = lastPrice,
                 minPriceDirhams = minPrice,
                 maxPriceDirhams = maxPrice,
@@ -165,7 +169,7 @@ object PriceTrendAnalyzer {
                 percentageChange = pct,
                 historyCount = effectivePrices.size,
                 badgeLabel = "ثمن مستقر",
-                headlineText = "ثمن عادي ومستقر قريب من المعتاد",
+                headlineText = "ثمن عادي ومستقر قريب من $referenceLabel",
                 recommendationText = "المعتاد: ${CurrencyFormatter.formatDirhams(avgPrice)}$unitSuffix (${CurrencyFormatter.formatRials(avgPrice)}) • آخر مرة: ${CurrencyFormatter.formatDirhams(lastPrice)}"
             )
         }

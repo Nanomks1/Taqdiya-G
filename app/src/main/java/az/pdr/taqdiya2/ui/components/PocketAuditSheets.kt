@@ -56,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import az.pdr.taqdiya2.data.local.AppSettingsEntity
 import az.pdr.taqdiya2.data.local.ShoppingItemEntity
 import az.pdr.taqdiya2.data.local.ShoppingRoundEntity
 import az.pdr.taqdiya2.ui.theme.LocalIsDarkTheme
@@ -402,6 +403,7 @@ fun FinishRoundSheet(
     purchasedItemsCount: Int,
     totalActualSpentDirhams: Double,
     showRial: Boolean = true,
+    appSettings: AppSettingsEntity = AppSettingsEntity(),
     onConfirmFinishRound: (
         newPocketDirhams: Double,
         newRoundTitle: String,
@@ -410,11 +412,21 @@ fun FinishRoundSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var rolloverWaitingItems by remember { mutableStateOf(true) }
-    var newRoundTitle by remember { mutableStateOf("جولة التقدية الحالية") }
+    var rolloverWaitingItems by remember { mutableStateOf(appSettings.defaultRolloverUnpurchased) }
+    val resolvedDefaultTitle = remember(appSettings.defaultRoundTitle, appSettings.autoDateRoundTitle) {
+        CurrencyFormatter.resolveDefaultRoundTitle(
+            baseTitle = appSettings.defaultRoundTitle,
+            autoDate = appSettings.autoDateRoundTitle
+        )
+    }
+    var newRoundTitle by remember { mutableStateOf(resolvedDefaultTitle) }
     var nextPocketBudget by remember {
         mutableDoubleStateOf(
-            if (remainingPocketDirhams > 0.0) remainingPocketDirhams else 0.0
+            if (appSettings.autoCarryoverLeftoverPocket && remainingPocketDirhams > 0.0) {
+                remainingPocketDirhams
+            } else {
+                0.0
+            }
         )
     }
 
@@ -521,13 +533,19 @@ fun FinishRoundSheet(
                 fontWeight = FontWeight.Bold
             )
 
-            val budgetPresets = remember(remainingPocketDirhams) {
+            val configuredPresets = remember(appSettings.pocketBudgetPresetsCsv) {
+                CurrencyFormatter.parseMoneyPresetsCsv(
+                    appSettings.pocketBudgetPresetsCsv,
+                    listOf(50.0, 100.0, 150.0, 200.0, 300.0, 500.0)
+                )
+            }
+            val budgetPresets = remember(remainingPocketDirhams, configuredPresets) {
                 val list = mutableListOf<Pair<String, Double>>()
                 if (remainingPocketDirhams > 0.0) {
                     list.add("الباقي في الجيب (${CurrencyFormatter.formatDirhams(remainingPocketDirhams)})" to remainingPocketDirhams)
                 }
                 list.add("تحديد لاحقاً (0 درهم)" to 0.0)
-                listOf(100.0, 150.0, 200.0, 300.0, 500.0).forEach { dh ->
+                configuredPresets.forEach { dh ->
                     if (abs(dh - remainingPocketDirhams) > 0.009) {
                         list.add(CurrencyFormatter.formatDirhams(dh) to dh)
                     }
@@ -580,7 +598,7 @@ fun FinishRoundSheet(
                 onClick = {
                     onConfirmFinishRound(
                         nextPocketBudget,
-                        newRoundTitle.trim().ifEmpty { "جولة التقدية الحالية" },
+                        newRoundTitle.trim().ifEmpty { resolvedDefaultTitle },
                         rolloverWaitingItems
                     )
                     onDismiss()

@@ -41,6 +41,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,13 +54,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import az.pdr.taqdiya2.data.local.AppDatabase
+import az.pdr.taqdiya2.data.local.AppSettingsEntity
 import az.pdr.taqdiya2.data.local.ShoppingItemEntity
 import az.pdr.taqdiya2.data.repository.TaqdiyaRepository
 import az.pdr.taqdiya2.ui.components.AllItemsPriceTrackerDialog
@@ -69,7 +74,6 @@ import az.pdr.taqdiya2.ui.components.DictionaryDialog
 import az.pdr.taqdiya2.ui.components.EditShoppingItemDialog
 import az.pdr.taqdiya2.ui.components.GlobalTactileSnackbarHost
 import az.pdr.taqdiya2.ui.components.ItemPriceHistorySheet
-import az.pdr.taqdiya2.ui.components.MarketCalculatorSettingsSheet
 import az.pdr.taqdiya2.ui.components.PassingExpenseSheet
 import az.pdr.taqdiya2.ui.components.PinLockScreen
 import az.pdr.taqdiya2.ui.components.PocketBudgetDialog
@@ -80,12 +84,15 @@ import az.pdr.taqdiya2.ui.components.ToolsMenuDialog
 import az.pdr.taqdiya2.ui.components.TopPocketBar
 import az.pdr.taqdiya2.ui.components.TrashBinDialog
 import az.pdr.taqdiya2.ui.components.VendorManagerDialog
+import az.pdr.taqdiya2.ui.components.settings.SettingsHubCallbacks
+import az.pdr.taqdiya2.ui.components.settings.SettingsSection
 import az.pdr.taqdiya2.ui.screens.AtVendorScreen
 import az.pdr.taqdiya2.ui.screens.HomePrepScreen
 import az.pdr.taqdiya2.ui.screens.PocketAuditScreen
 import az.pdr.taqdiya2.ui.theme.LocalReduceMotion
 import az.pdr.taqdiya2.ui.theme.TaqdiyaTheme
 import az.pdr.taqdiya2.ui.viewmodel.HomePrepViewModel
+import az.pdr.taqdiya2.util.CurrencyFormatter
 import android.content.Intent
 import az.pdr.taqdiya2.widget.WidgetContracts
 import kotlinx.coroutines.Job
@@ -129,6 +136,10 @@ class MainActivity : ComponentActivity() {
             else -> rawCachedFontKey
         }
 
+        val cachedStartupTabMode = bootPrefs.getString("startupTabMode", "PREP") ?: "PREP"
+        val cachedLastOpenedTabIndex = bootPrefs.getInt("lastOpenedTabIndex", 0).coerceIn(0, 2)
+        val cachedHapticEnabled = bootPrefs.getBoolean("hapticFeedbackEnabled", true)
+
         val initialDark = when (cachedThemeMode) {
             "DARK" -> true
             "SYSTEM" -> isSystemDark
@@ -148,7 +159,14 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         handleIncomingWidgetIntent(intent)
 
-        val initialSettings = az.pdr.taqdiya2.data.local.AppSettingsEntity(
+        val initialStartTab = when {
+            pendingWidgetNavigation.value != null -> 0
+            cachedStartupTabMode == "MARKET" -> 1
+            cachedStartupTabMode == "REMEMBER_LAST" -> cachedLastOpenedTabIndex
+            else -> 0
+        }
+
+        val initialSettings = AppSettingsEntity(
             id = 1,
             themeMode = cachedThemeMode,
             showRial = cachedShowRial,
@@ -157,11 +175,13 @@ class MainActivity : ComponentActivity() {
             privacyMaskPocketOnly = cachedPrivacyPocketOnly,
             colorPalette = cachedColorPalette,
             animationMode = cachedAnimationMode,
-            fontFamilyKey = cachedFontFamilyKey
+            fontFamilyKey = cachedFontFamilyKey,
+            startupTabMode = cachedStartupTabMode,
+            hapticFeedbackEnabled = cachedHapticEnabled
         )
-        az.pdr.taqdiya2.util.CurrencyFormatter.showRialState = cachedShowRial
-        az.pdr.taqdiya2.util.CurrencyFormatter.privacyMaskState = cachedPrivacyMask
-        az.pdr.taqdiya2.util.CurrencyFormatter.privacyMaskPocketOnlyState = cachedPrivacyPocketOnly
+        CurrencyFormatter.showRialState = cachedShowRial
+        CurrencyFormatter.privacyMaskState = cachedPrivacyMask
+        CurrencyFormatter.privacyMaskPocketOnlyState = cachedPrivacyPocketOnly
 
         val database = AppDatabase.getInstance(applicationContext)
         val repository = TaqdiyaRepository(
@@ -190,7 +210,20 @@ class MainActivity : ComponentActivity() {
                         .putString("colorPalette", uiState.appSettings.colorPalette)
                         .putString("animationMode", uiState.appSettings.animationMode)
                         .putString("fontFamilyKey", uiState.appSettings.fontFamilyKey)
+                        .putString("startupTabMode", uiState.appSettings.startupTabMode)
+                        .putBoolean("hapticFeedbackEnabled", uiState.appSettings.hapticFeedbackEnabled)
                         .apply()
+                }
+            }
+
+            val baseHaptic = LocalHapticFeedback.current
+            val activeHaptic = remember(baseHaptic, uiState.appSettings.hapticFeedbackEnabled) {
+                if (uiState.appSettings.hapticFeedbackEnabled) {
+                    baseHaptic
+                } else {
+                    object : HapticFeedback {
+                        override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
+                    }
                 }
             }
 
@@ -201,12 +234,18 @@ class MainActivity : ComponentActivity() {
                 fontFamilyKey = uiState.appSettings.fontFamilyKey,
                 animationMode = uiState.appSettings.animationMode
             ) {
-                TaqdiyaApp(
-                    viewModel = viewModel,
-                    pendingWidgetNavigation = pendingWidgetNavigation.value,
-                    onConsumeWidgetNavigation = { pendingWidgetNavigation.value = null },
-                    onExitApp = { finish() }
-                )
+                CompositionLocalProvider(LocalHapticFeedback provides activeHaptic) {
+                    TaqdiyaApp(
+                        viewModel = viewModel,
+                        initialTab = initialStartTab,
+                        onTabChanged = { tab ->
+                            bootPrefs.edit().putInt("lastOpenedTabIndex", tab).apply()
+                        },
+                        pendingWidgetNavigation = pendingWidgetNavigation.value,
+                        onConsumeWidgetNavigation = { pendingWidgetNavigation.value = null },
+                        onExitApp = { finish() }
+                    )
+                }
             }
         }
     }
@@ -215,6 +254,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun TaqdiyaApp(
     viewModel: HomePrepViewModel,
+    initialTab: Int = 0,
+    onTabChanged: (Int) -> Unit = {},
     pendingWidgetNavigation: Pair<String, Long>? = null,
     onConsumeWidgetNavigation: () -> Unit = {},
     onExitApp: () -> Unit
@@ -224,7 +265,7 @@ fun TaqdiyaApp(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(initialTab) }
     var showQuickAddPad by rememberSaveable { mutableStateOf(false) }
     var showPassingExpenseSheet by rememberSaveable { mutableStateOf(false) }
     var showToolsMenuDialog by rememberSaveable { mutableStateOf(false) }
@@ -235,7 +276,7 @@ fun TaqdiyaApp(
     var showShareDialog by rememberSaveable { mutableStateOf(false) }
     var shareDialogStartsOnImport by rememberSaveable { mutableStateOf(false) }
     var showSettingsSheet by rememberSaveable { mutableStateOf(false) }
-    var showMarketCalculatorSettingsSheet by rememberSaveable { mutableStateOf(false) }
+    var settingsInitialSection by rememberSaveable { mutableStateOf(SettingsSection.APPEARANCE) }
     var showTrashBinDialog by rememberSaveable { mutableStateOf(false) }
     var showBackupRestoreDialog by rememberSaveable { mutableStateOf(false) }
     var editingShoppingItem by remember { mutableStateOf<ShoppingItemEntity?>(null) }
@@ -270,6 +311,7 @@ fun TaqdiyaApp(
     var lastBackPressTime by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(selectedTab) {
+        onTabChanged(selectedTab)
         if (selectedTab == 1) {
             viewModel.onEnterMarketTab()
         }
@@ -288,7 +330,6 @@ fun TaqdiyaApp(
         showDictionaryDialog = false
         showPriceTrackerDialog = false
         showTrashBinDialog = false
-        showMarketCalculatorSettingsSheet = false
         showQuickAddPad = false
         showPassingExpenseSheet = false
         showBudgetDialog = false
@@ -392,7 +433,6 @@ fun TaqdiyaApp(
             showDictionaryDialog -> closeSubDialogAndRestoreParent { showDictionaryDialog = false }
             showVendorManagerDialog -> closeSubDialogAndRestoreParent { showVendorManagerDialog = false }
             showShareDialog -> closeSubDialogAndRestoreParent { showShareDialog = false }
-            showMarketCalculatorSettingsSheet -> closeSubDialogAndRestoreParent { showMarketCalculatorSettingsSheet = false }
             showSettingsSheet -> closeSettingsAndRestoreParent()
             showQuickAddPad -> showQuickAddPad = false
             showBudgetDialog -> showBudgetDialog = false
@@ -439,6 +479,7 @@ fun TaqdiyaApp(
                 showRial = uiState.appSettings.showRial,
                 onTogglePrivacyMask = viewModel::togglePrivacyMask,
                 onOpenSettingsClick = {
+                    settingsInitialSection = SettingsSection.APPEARANCE
                     didOpenSettingsFromTools = false
                     showSettingsSheet = true
                 },
@@ -631,8 +672,10 @@ fun TaqdiyaApp(
                             showQuickAddPad = true
                         },
                         onOpenMarketCalculatorSettings = {
+                            settingsInitialSection = SettingsSection.MARKET_CALC
+                            didOpenSettingsFromTools = false
                             returnMenuAfterSubDialog = null
-                            showMarketCalculatorSettingsSheet = true
+                            showSettingsSheet = true
                         },
                         onMoveMarketVendorOrder = viewModel::moveVendorOrder,
                         onMoveShoppingItemToVendor = viewModel::moveShoppingItemToVendor,
@@ -717,6 +760,7 @@ fun TaqdiyaApp(
     if (showToolsMenuDialog) {
         ToolsMenuDialog(
             totalTrashCount = uiState.totalTrashCount,
+            trashRetentionDays = uiState.appSettings.trashRetentionDays,
             onDismiss = { showToolsMenuDialog = false },
             onOpenPriceTracker = {
                 showToolsMenuDialog = false
@@ -725,8 +769,9 @@ fun TaqdiyaApp(
             },
             onOpenMarketCalculatorSettings = {
                 showToolsMenuDialog = false
-                returnMenuAfterSubDialog = "TOOLS"
-                showMarketCalculatorSettingsSheet = true
+                settingsInitialSection = SettingsSection.MARKET_CALC
+                didOpenSettingsFromTools = true
+                showSettingsSheet = true
             },
             onOpenPassingExpense = {
                 showToolsMenuDialog = false
@@ -756,6 +801,7 @@ fun TaqdiyaApp(
             },
             onOpenSettings = {
                 showToolsMenuDialog = false
+                settingsInitialSection = SettingsSection.APPEARANCE
                 didOpenSettingsFromTools = true
                 showSettingsSheet = true
             },
@@ -768,8 +814,15 @@ fun TaqdiyaApp(
     }
 
     if (showBudgetDialog) {
+        val budgetPresets = remember(uiState.appSettings.pocketBudgetPresetsCsv) {
+            CurrencyFormatter.parseMoneyPresetsCsv(
+                uiState.appSettings.pocketBudgetPresetsCsv,
+                listOf(50.0, 100.0, 150.0, 200.0, 300.0, 500.0)
+            )
+        }
         PocketBudgetDialog(
             currentBudgetDirhams = uiState.initialPocketDirhams,
+            presetsDirhams = budgetPresets,
             onDismiss = { showBudgetDialog = false },
             onSaveDirhams = viewModel::updateInitialPocket
         )
@@ -779,6 +832,8 @@ fun TaqdiyaApp(
         AllItemsPriceTrackerDialog(
             dictionaryItems = uiState.dictionaryItems,
             priceHistory = uiState.priceHistory,
+            thresholdPercent = uiState.appSettings.priceTrendThresholdPercent,
+            useLastAsBaseline = uiState.appSettings.priceTrendUseLastAsBaseline,
             onSelectItemForHistory = { dictItem ->
                 priceHistoryTarget = Triple(
                     dictItem.name,
@@ -836,6 +891,8 @@ fun TaqdiyaApp(
             vendors = uiState.vendors,
             shoppingItems = uiState.shoppingItems,
             dictionaryItems = uiState.dictionaryItems,
+            priceHistory = uiState.priceHistory,
+            appSettings = uiState.appSettings,
             initialTab = if (shareDialogStartsOnImport) ShareDialogTab.IMPORT else ShareDialogTab.EXPORT,
             onDismiss = { closeSubDialogAndRestoreParent { showShareDialog = false } },
             onMessageCopied = { msg ->
@@ -849,44 +906,60 @@ fun TaqdiyaApp(
     }
 
     if (showSettingsSheet) {
+        val settingsCallbacks = remember(viewModel) {
+            SettingsHubCallbacks(
+                onUpdateThemeMode = viewModel::updateThemeMode,
+                onUpdateUiScaleMode = viewModel::updateUiScaleMode,
+                onUpdateColorPalette = viewModel::updateColorPalette,
+                onUpdateAnimationMode = viewModel::updateAnimationMode,
+                onUpdateFontFamilyKey = viewModel::updateFontFamilyKey,
+                onToggleHapticFeedbackEnabled = viewModel::toggleHapticFeedbackEnabled,
+                onToggleAutoLinkMoneyToFixed = viewModel::toggleAutoLinkMoneyToFixed,
+                onToggleAutoLinkCountToCount = viewModel::toggleAutoLinkCountToCount,
+                onToggleAutoLinkWeightToWeight = viewModel::toggleAutoLinkWeightToWeight,
+                onUpdateDefaultPricingTab = viewModel::updateDefaultPricingTab,
+                onUpdateDefaultPricingCurrencyInRials = viewModel::updateDefaultPricingCurrencyInRials,
+                onAddUnitToPricingTab = viewModel::addUnitToPricingTab,
+                onRemoveUnitFromPricingTab = viewModel::removeUnitFromPricingTab,
+                onResetPricingTabUnitsToDefaults = viewModel::resetPricingTabUnitsToDefaults,
+                onToggleEnableQuickFixedBuyButton = viewModel::toggleEnableQuickFixedBuyButton,
+                onToggleAutoKeepScreenAwakeInMarket = viewModel::toggleAutoKeepScreenAwakeInMarket,
+                onToggleShowCleaningFeeOption = viewModel::toggleShowCleaningFeeOption,
+                onToggleAutoSettleVendorPendingBalance = viewModel::toggleAutoSettleVendorPendingBalance,
+                onToggleShowPriceTrendBadges = viewModel::toggleShowPriceTrendBadges,
+                onUpdatePriceTrendThresholdPercent = viewModel::updatePriceTrendThresholdPercent,
+                onUpdatePriceTrendUseLastAsBaseline = viewModel::updatePriceTrendUseLastAsBaseline,
+                onAddMoneyPreset = viewModel::addMoneyPreset,
+                onRemoveMoneyPreset = viewModel::removeMoneyPreset,
+                onResetMoneyPresetsToDefault = viewModel::resetMoneyPresetsToDefault,
+                onToggleShowRial = viewModel::toggleShowRial,
+                onUpdateFrequentChipsLimit = viewModel::updateFrequentChipsLimit,
+                onToggleShowPreDepartureEstimateStrip = viewModel::toggleShowPreDepartureEstimateStrip,
+                onUpdateStartupTabMode = viewModel::updateStartupTabMode,
+                onUpdateDefaultRoundTitle = viewModel::updateDefaultRoundTitle,
+                onToggleAutoDateRoundTitle = viewModel::toggleAutoDateRoundTitle,
+                onToggleDefaultRolloverUnpurchased = viewModel::toggleDefaultRolloverUnpurchased,
+                onToggleAutoCarryoverLeftoverPocket = viewModel::toggleAutoCarryoverLeftoverPocket,
+                onUpdateTrashRetentionDays = viewModel::updateTrashRetentionDays,
+                onToggleShareIncludeEstimatedPrices = viewModel::toggleShareIncludeEstimatedPrices,
+                onUpdateShareBulletStyle = viewModel::updateShareBulletStyle,
+                onTogglePrivacyMask = viewModel::togglePrivacyMask,
+                onUpdatePrivacyMaskPocketOnly = viewModel::updatePrivacyMaskPocketOnly,
+                onSetPinCode = viewModel::setOrUpdatePinCode,
+                onRemovePinCode = viewModel::removePinCode,
+                onLockAppNow = viewModel::lockAppNow,
+                onOpenBackupRestore = {
+                    showSettingsSheet = false
+                    returnMenuAfterSubDialog = "SETTINGS"
+                    showBackupRestoreDialog = true
+                }
+            )
+        }
         AppSettingsSheet(
             settings = uiState.appSettings,
-            onUpdateThemeMode = viewModel::updateThemeMode,
-            onUpdateUiScaleMode = viewModel::updateUiScaleMode,
-            onUpdateColorPalette = viewModel::updateColorPalette,
-            onUpdateAnimationMode = viewModel::updateAnimationMode,
-            onUpdateFontFamilyKey = viewModel::updateFontFamilyKey,
-            onToggleShowRial = viewModel::toggleShowRial,
-            onTogglePrivacyMask = viewModel::togglePrivacyMask,
-            onUpdatePrivacyMaskPocketOnly = viewModel::updatePrivacyMaskPocketOnly,
-            onSetPinCode = viewModel::setOrUpdatePinCode,
-            onRemovePinCode = viewModel::removePinCode,
-            onLockAppNow = viewModel::lockAppNow,
-            onOpenBackupRestore = {
-                showSettingsSheet = false
-                returnMenuAfterSubDialog = "SETTINGS"
-                showBackupRestoreDialog = true
-            },
+            callbacks = settingsCallbacks,
+            initialExpandedSection = settingsInitialSection,
             onDismiss = { closeSettingsAndRestoreParent() }
-        )
-    }
-
-    if (showMarketCalculatorSettingsSheet) {
-        MarketCalculatorSettingsSheet(
-            settings = uiState.appSettings,
-            onToggleAutoLinkMoneyToFixed = viewModel::toggleAutoLinkMoneyToFixed,
-            onToggleAutoLinkCountToCount = viewModel::toggleAutoLinkCountToCount,
-            onToggleAutoLinkWeightToWeight = viewModel::toggleAutoLinkWeightToWeight,
-            onUpdateDefaultPricingTab = viewModel::updateDefaultPricingTab,
-            onToggleEnableQuickFixedBuyButton = viewModel::toggleEnableQuickFixedBuyButton,
-            onAddUnitToPricingTab = viewModel::addUnitToPricingTab,
-            onRemoveUnitFromPricingTab = viewModel::removeUnitFromPricingTab,
-            onResetPricingTabUnitsToDefaults = viewModel::resetPricingTabUnitsToDefaults,
-            onToggleAutoKeepScreenAwakeInMarket = viewModel::toggleAutoKeepScreenAwakeInMarket,
-            onUpdateDefaultPricingCurrencyInRials = viewModel::updateDefaultPricingCurrencyInRials,
-            onToggleShowCleaningFeeOption = viewModel::toggleShowCleaningFeeOption,
-            onToggleShowPriceTrendBadges = viewModel::toggleShowPriceTrendBadges,
-            onDismiss = { closeSubDialogAndRestoreParent { showMarketCalculatorSettingsSheet = false } }
         )
     }
 
@@ -896,6 +969,7 @@ fun TaqdiyaApp(
             deletedExpenses = uiState.deletedPassingExpenses,
             deletedVendors = uiState.deletedVendors,
             vendors = uiState.vendors,
+            retentionDays = uiState.appSettings.trashRetentionDays,
             onRestoreShoppingItem = viewModel::restoreFromTrashShoppingItem,
             onRestorePassingExpense = viewModel::restoreFromTrashPassingExpense,
             onRestoreVendor = viewModel::restoreFromTrashVendor,
@@ -940,6 +1014,8 @@ fun TaqdiyaApp(
             vendors = uiState.vendors,
             allPriceHistory = uiState.priceHistory,
             fallbackLastPriceDirhams = targetHistory.third,
+            thresholdPercent = uiState.appSettings.priceTrendThresholdPercent,
+            useLastAsBaseline = uiState.appSettings.priceTrendUseLastAsBaseline,
             activeUndo = uiState.activeUndo,
             onPerformUndo = { undoAction ->
                 snackbarHostState.currentSnackbarData?.dismiss()

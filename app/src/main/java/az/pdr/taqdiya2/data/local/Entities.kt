@@ -154,7 +154,29 @@ data class AppSettingsEntity(
     val autoKeepScreenAwakeInMarket: Boolean = true,
     val defaultPricingCurrencyInRials: Boolean = false,
     val showCleaningFeeOption: Boolean = true,
-    val showPriceTrendBadges: Boolean = true
+    val showPriceTrendBadges: Boolean = true,
+    // قواعد مؤشر الغلاء والرخاء
+    val priceTrendThresholdPercent: Int = 5,
+    val priceTrendUseLastAsBaseline: Boolean = false,
+    // اختصارات سريعة مخصصة (ميزانية الجيب، ثمن التنقية، المبلغ المقطوع)
+    val pocketBudgetPresetsCsv: String = DEFAULT_POCKET_BUDGET_PRESETS_CSV,
+    val cleaningFeePresetsCsv: String = DEFAULT_CLEANING_FEE_PRESETS_CSV,
+    val fixedAmountPresetsCsv: String = DEFAULT_FIXED_AMOUNT_PRESETS_CSV,
+    // شاشة التحضير والتشغيل
+    val frequentChipsLimit: Int = 12,
+    val showPreDepartureEstimateStrip: Boolean = true,
+    val startupTabMode: String = "PREP",
+    val hapticFeedbackEnabled: Boolean = true,
+    // سلوك إنهاء الجولة والدفع وسلة المحذوفات
+    val defaultRoundTitle: String = DEFAULT_ROUND_TITLE,
+    val autoDateRoundTitle: Boolean = false,
+    val defaultRolloverUnpurchased: Boolean = true,
+    val autoCarryoverLeftoverPocket: Boolean = true,
+    val autoSettleVendorPendingBalance: Boolean = true,
+    val trashRetentionDays: Int = 30,
+    // خيارات مشاركة القائمة (واتساب)
+    val shareIncludeEstimatedPrices: Boolean = false,
+    val shareBulletStyle: String = "DASH"
 ) {
     companion object {
         const val DEFAULT_WEIGHT_UNITS_CSV =
@@ -163,5 +185,9 @@ data class AppSettingsEntity(
             "5 دراهم,10 دراهم,20 درهم,درهم,ريال"
         const val DEFAULT_COUNT_UNITS_CSV =
             "حبة,علبة,قرعة,باكية,بلاطو,خنيشة,ربطة,قبطة,كيس,حك,بيدوزة,كأس,قطعة,شاصية,خنشة"
+        const val DEFAULT_POCKET_BUDGET_PRESETS_CSV = "50,100,150,200,300,500"
+        const val DEFAULT_CLEANING_FEE_PRESETS_CSV = "2,3,4,5"
+        const val DEFAULT_FIXED_AMOUNT_PRESETS_CSV = "1,2,3,5,10,15,20,30"
+        const val DEFAULT_ROUND_TITLE = "جولة التقدية الحالية"
     }
 }

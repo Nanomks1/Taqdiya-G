@@ -42,6 +42,7 @@ import az.pdr.taqdiya2.ui.theme.ambientCardBorder
 @Composable
 fun ToolsMenuDialog(
     totalTrashCount: Int,
+    trashRetentionDays: Int = 30,
     onDismiss: () -> Unit,
     onOpenPriceTracker: () -> Unit,
     onOpenMarketCalculatorSettings: () -> Unit,
@@ -142,7 +143,7 @@ fun ToolsMenuDialog(
 
                 ToolMenuItemCard(
                     title = "سلة المحذوفات ($totalTrashCount)",
-                    subtitle = "استرجاع الأغراض والمصاريف والبائعين المحذوفين خلال 30 يوماً",
+                    subtitle = "استرجاع الأغراض والمصاريف والبائعين المحذوفين خلال $trashRetentionDays يوماً",
                     icon = Icons.Outlined.DeleteSweep,
                     iconTint = MaterialTheme.colorScheme.error,
                     testTag = "menu_open_trash_bin_card",
@@ -150,8 +151,8 @@ fun ToolsMenuDialog(
                 )
 
                 ToolMenuItemCard(
-                    title = "الإعدادات والخصوصية والمظهر",
-                    subtitle = "الوضع النهاري/الليلي، تكبير الخط والأزرار، الريال، وعين الخصوصية",
+                    title = "الإعدادات الشاملة والمظهر والخصوصية",
+                    subtitle = "المظهر والخطوط، السوق والحاسبة، قواعد الجولة، والرمز السري",
                     icon = Icons.Outlined.Settings,
                     iconTint = MaterialTheme.colorScheme.primary,
                     testTag = "menu_open_settings_card",

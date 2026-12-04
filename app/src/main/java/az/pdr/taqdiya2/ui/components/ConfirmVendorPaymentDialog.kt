@@ -65,6 +65,7 @@ fun ConfirmVendorPaymentSheet(
     vendor: VendorEntity,
     calculatedItemsTotalDirhams: Double,
     existingPayment: VendorPaymentEntity?,
+    autoSettlePendingBalance: Boolean = true,
     onConfirmPayment: (
         calculatedTotalDirhams: Double,
         actualPaidDirhams: Double,
@@ -80,7 +81,9 @@ fun ConfirmVendorPaymentSheet(
     // Previous pending balance on this vendor before this payment:
     // If existingPayment != null, we still show vendor.pendingBalanceDirhams if non-zero
     val previousPendingDirhams = vendor.pendingBalanceDirhams
-    var settlePreviousPending by remember { mutableStateOf(abs(previousPendingDirhams) > 0.009) }
+    var settlePreviousPending by remember {
+        mutableStateOf(autoSettlePendingBalance && abs(previousPendingDirhams) > 0.009)
+    }
 
     // Net required today:
     // If vendor owed me (+previousPending), I subtract it from today's total.

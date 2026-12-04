@@ -663,6 +663,7 @@ fun PocketAuditScreen(
             vendor = targetPaymentVendor,
             calculatedItemsTotalDirhams = vCalc,
             existingPayment = vExisting,
+            autoSettlePendingBalance = uiState.appSettings.autoSettleVendorPendingBalance,
             onConfirmPayment = { calcTotal, actualPaid, forgiven, newPending ->
                 onConfirmVendorPayment(
                     targetPaymentVendor,
@@ -699,6 +700,7 @@ fun PocketAuditScreen(
             purchasedItemsCount = purchasedItems.size,
             totalActualSpentDirhams = uiState.totalActualSpentDirhams,
             showRial = uiState.appSettings.showRial,
+            appSettings = uiState.appSettings,
             onConfirmFinishRound = { newPocketDh, newTitle, rollover ->
                 onFinishAndArchiveRound(newPocketDh, newTitle, rollover)
             },

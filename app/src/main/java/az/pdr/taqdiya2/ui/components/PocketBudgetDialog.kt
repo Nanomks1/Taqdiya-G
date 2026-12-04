@@ -45,6 +45,7 @@ import az.pdr.taqdiya2.util.CurrencyFormatter
 @Composable
 fun PocketBudgetDialog(
     currentBudgetDirhams: Double,
+    presetsDirhams: List<Double> = listOf(50.0, 100.0, 150.0, 200.0, 300.0, 500.0),
     onDismiss: () -> Unit,
     onSaveDirhams: (Double) -> Unit
 ) {
@@ -188,7 +189,6 @@ fun PocketBudgetDialog(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 // 3. 1-Tap Preset Amounts
-                val presetsDirhams = listOf(50, 100, 150, 200, 300, 500)
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -202,9 +202,9 @@ fun PocketBudgetDialog(
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     textValue = if (inputInRials) {
-                                        (presetDh * 20).toString()
+                                        CurrencyFormatter.dirhamsToRials(presetDh).toString()
                                     } else {
-                                        presetDh.toString()
+                                        CurrencyFormatter.formatAmountPlain(presetDh)
                                     }
                                 },
                             color = MaterialTheme.colorScheme.surfaceVariant,
@@ -215,7 +215,7 @@ fun PocketBudgetDialog(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "$presetDh درهم",
+                                    text = CurrencyFormatter.formatDirhams(presetDh),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontWeight = FontWeight.Bold

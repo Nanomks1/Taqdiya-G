@@ -91,11 +91,8 @@ class TaqdiyaRepository(
             }
         }
 
-        // Auto-purge Trash Bin items older than 30 days
-        val thirtyDaysAgo = System.currentTimeMillis() - (30L * 24L * 60L * 60L * 1000L)
-        dao.purgeExpiredTrashShoppingItems(thirtyDaysAgo)
-        dao.purgeExpiredTrashPassingExpenses(thirtyDaysAgo)
-        dao.purgeExpiredTrashVendors(thirtyDaysAgo)
+        val retentionDays = (dao.getAppSettingsOnce()?.trashRetentionDays ?: 30).coerceIn(7, 90).toLong()
+        purgeExpiredTrashOlderThanDays(retentionDays.toInt())
         val count = dao.getVendorCount()
         if (count == 0) {
             val defaultVendors = listOf(
@@ -439,9 +436,13 @@ class TaqdiyaRepository(
 
         val currentRound = dao.getActiveRoundOnce()
         if (currentRound == null) {
+            val currentSettings = dao.getAppSettingsOnce() ?: AppSettingsEntity()
             dao.insertRound(
                 ShoppingRoundEntity(
-                    title = "جولة التقدية الحالية",
+                    title = CurrencyFormatter.resolveDefaultRoundTitle(
+                        baseTitle = currentSettings.defaultRoundTitle,
+                        autoDate = currentSettings.autoDateRoundTitle
+                    ),
                     initialPocketDirhams = 0.0,
                     isActive = true,
                     isArchived = false
@@ -990,8 +991,14 @@ class TaqdiyaRepository(
         )
         dao.updateRound(archivedRound)
 
+        val currentSettings = dao.getAppSettingsOnce() ?: AppSettingsEntity()
+        val resolvedFallbackTitle = CurrencyFormatter.resolveDefaultRoundTitle(
+            baseTitle = currentSettings.defaultRoundTitle,
+            autoDate = currentSettings.autoDateRoundTitle,
+            nowMillis = now
+        )
         val nextRound = ShoppingRoundEntity(
-            title = newRoundTitle.trim().ifEmpty { "جولة التقدية الحالية" },
+            title = newRoundTitle.trim().ifEmpty { resolvedFallbackTitle },
             initialPocketDirhams = CurrencyFormatter.roundMoney(newPocketDirhams),
             createdAt = now,
             isActive = true,
@@ -1337,6 +1344,14 @@ class TaqdiyaRepository(
 
     suspend fun permanentlyDeleteVendor(vendorId: Long) {
         dao.permanentlyDeleteVendor(vendorId)
+    }
+
+    suspend fun purgeExpiredTrashOlderThanDays(days: Int) {
+        val safeDays = days.coerceIn(7, 90).toLong()
+        val cutoff = System.currentTimeMillis() - (safeDays * 24L * 60L * 60L * 1000L)
+        dao.purgeExpiredTrashShoppingItems(cutoff)
+        dao.purgeExpiredTrashPassingExpenses(cutoff)
+        dao.purgeExpiredTrashVendors(cutoff)
     }
 
     suspend fun emptyAllTrash() {

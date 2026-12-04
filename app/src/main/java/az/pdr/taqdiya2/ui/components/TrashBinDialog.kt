@@ -54,6 +54,7 @@ fun TrashBinDialog(
     deletedExpenses: List<PassingExpenseEntity>,
     deletedVendors: List<VendorEntity>,
     vendors: List<VendorEntity>,
+    retentionDays: Int = 30,
     onRestoreShoppingItem: (ShoppingItemEntity) -> Unit,
     onRestorePassingExpense: (PassingExpenseEntity) -> Unit,
     onRestoreVendor: (VendorEntity) -> Unit,
@@ -90,7 +91,7 @@ fun TrashBinDialog(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "تُحفظ العناصر المحذوفة لمدة 30 يوماً قبل الحذف النهائي التلقائي",
+                        text = "تُحفظ العناصر المحذوفة لمدة $retentionDays يوماً قبل الحذف النهائي التلقائي",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -130,7 +131,7 @@ fun TrashBinDialog(
                                 textAlign = TextAlign.Center
                             )
                             Text(
-                                text = "أي غرض أو مصروف أو بائع تحذفه سيظهر هنا لمدة 30 يوماً لتتمكن من استرجاعه في أي وقت.",
+                                text = "أي غرض أو مصروف أو بائع تحذفه سيظهر هنا لمدة $retentionDays يوماً لتتمكن من استرجاعه في أي وقت.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
