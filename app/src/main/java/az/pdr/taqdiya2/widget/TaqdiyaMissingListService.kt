@@ -48,10 +48,11 @@ private class MissingItemsRemoteViewsFactory(
 
         views.setInt(R.id.widget_item_row_root, "setBackgroundResource", activePalette.innerCardBackgroundRes)
 
+        val pinPrefix = if (item.isPinned) "📌 " else ""
         val titleText = if (item.note.isNotBlank()) {
-            "${item.name}  •  ${item.note}"
+            "$pinPrefix${item.name}  •  ${item.note}"
         } else {
-            item.name
+            "$pinPrefix${item.name}"
         }
         views.setTextViewText(R.id.widget_item_name, titleText)
         views.setTextColor(R.id.widget_item_name, activePalette.titleColor)
@@ -59,19 +60,27 @@ private class MissingItemsRemoteViewsFactory(
         views.setTextViewText(R.id.widget_item_vendor, item.vendorName)
         views.setTextColor(R.id.widget_item_vendor, activePalette.primaryAccentColor)
 
-        if (item.note.isNotBlank()) {
-            views.setViewVisibility(R.id.widget_item_bullet, View.VISIBLE)
-            views.setInt(R.id.widget_item_bullet, "setColorFilter", activePalette.primaryAccentColor)
-        } else {
-            views.setViewVisibility(R.id.widget_item_bullet, View.VISIBLE)
-            views.setInt(R.id.widget_item_bullet, "setColorFilter", activePalette.secondaryTextColor)
-        }
+        views.setViewVisibility(R.id.widget_item_bullet, View.VISIBLE)
+        views.setInt(
+            R.id.widget_item_bullet,
+            "setColorFilter",
+            if (item.isPinned || item.note.isNotBlank()) activePalette.primaryAccentColor else activePalette.secondaryTextColor
+        )
 
-        val fillInIntent = Intent().apply {
-            putExtra(WidgetContracts.EXTRA_WIDGET_DESTINATION, WidgetContracts.DEST_AT_VENDOR)
+        views.setInt(R.id.widget_item_check_btn, "setBackgroundResource", activePalette.subtleButtonBackgroundRes)
+        views.setInt(R.id.widget_item_check_icon, "setColorFilter", activePalette.positiveColor)
+
+        val openFillInIntent = Intent().apply {
+            putExtra(WidgetContracts.EXTRA_WIDGET_ITEM_SUBACTION, WidgetContracts.SUBACTION_OPEN)
             putExtra(WidgetContracts.EXTRA_VENDOR_ID, item.vendorId)
         }
-        views.setOnClickFillInIntent(R.id.widget_item_row_root, fillInIntent)
+        views.setOnClickFillInIntent(R.id.widget_item_row_root, openFillInIntent)
+
+        val checkFillInIntent = Intent().apply {
+            putExtra(WidgetContracts.EXTRA_WIDGET_ITEM_SUBACTION, WidgetContracts.SUBACTION_CHECK_OFF)
+            putExtra(WidgetContracts.EXTRA_ITEM_ID, item.id)
+        }
+        views.setOnClickFillInIntent(R.id.widget_item_check_btn, checkFillInIntent)
 
         return views
     }

@@ -9,14 +9,14 @@
     android:minHeight="44dp"
     android:orientation="horizontal"
     android:paddingStart="10dp"
-    android:paddingTop="8dp"
-    android:paddingEnd="10dp"
-    android:paddingBottom="8dp">
+    android:paddingTop="6dp"
+    android:paddingEnd="8dp"
+    android:paddingBottom="6dp">
 
     <ImageView
         android:id="@+id/widget_item_bullet"
-        android:layout_width="16dp"
-        android:layout_height="16dp"
+        android:layout_width="15dp"
+        android:layout_height="15dp"
         android:contentDescription="@null"
         android:src="@drawable/ic_widget_store" />
 
@@ -25,7 +25,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
-        android:layout_marginEnd="8dp"
+        android:layout_marginEnd="6dp"
         android:layout_weight="1"
         android:ellipsize="end"
         android:maxLines="1"
@@ -45,5 +45,22 @@
         android:textColor="#0A6847"
         android:textSize="11sp"
         android:textStyle="bold" />
+
+    <FrameLayout
+        android:id="@+id/widget_item_check_btn"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/widget_btn_subtle_light"
+        android:contentDescription="تحديد كمُشترى">
+
+        <ImageView
+            android:id="@+id/widget_item_check_icon"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_gravity="center"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_widget_check" />
+    </FrameLayout>
 
 </LinearLayout>

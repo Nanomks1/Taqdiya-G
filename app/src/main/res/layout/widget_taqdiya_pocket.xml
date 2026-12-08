@@ -1,123 +1,135 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/pocket_widget_root"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pocket_widget_frame"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_bg_emerald_light"
-    android:layoutDirection="rtl"
-    android:orientation="vertical"
-    android:padding="12dp">
+    android:layoutDirection="rtl">
 
-    <!-- Top Row: Label + Privacy Toggle -->
-    <LinearLayout
+    <ImageView
+        android:id="@+id/pocket_widget_bg_image"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="fitXY" />
 
-        <TextView
-            android:id="@+id/pocket_widget_label"
-            android:layout_width="0dp"
+    <LinearLayout
+        android:id="@+id/pocket_widget_root"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <!-- Top Row: Label + Privacy Toggle -->
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="الباقي في الجيب"
-            android:textColor="#4E655B"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <FrameLayout
-            android:id="@+id/pocket_widget_privacy_btn"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
-            android:background="@drawable/widget_btn_subtle_light"
-            android:contentDescription="إظهار أو إخفاء المبلغ">
+            <TextView
+                android:id="@+id/pocket_widget_label"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="الباقي في الجيب"
+                android:textColor="#4E655B"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <FrameLayout
+                android:id="@+id/pocket_widget_privacy_btn"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:background="@drawable/widget_btn_subtle_light"
+                android:contentDescription="إظهار أو إخفاء المبلغ">
+
+                <ImageView
+                    android:id="@+id/pocket_widget_privacy_icon"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_widget_eye_open" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <!-- Primary Balance -->
+        <LinearLayout
+            android:id="@+id/pocket_widget_balance_area"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/pocket_widget_value"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="200 درهم"
+                android:textAlignment="viewStart"
+                android:textColor="#B45309"
+                android:textSize="21sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/pocket_widget_rial"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="4000 ريال"
+                android:textAlignment="viewStart"
+                android:textColor="#4E655B"
+                android:textSize="12sp"
+                android:textStyle="bold" />
 
             <ImageView
-                android:id="@+id/pocket_widget_privacy_icon"
-                android:layout_width="18dp"
-                android:layout_height="18dp"
-                android:layout_gravity="center"
+                android:id="@+id/pocket_widget_progress_img"
+                android:layout_width="match_parent"
+                android:layout_height="6dp"
+                android:layout_marginTop="8dp"
                 android:contentDescription="@null"
-                android:src="@drawable/ic_widget_eye_open" />
-        </FrameLayout>
-    </LinearLayout>
+                android:scaleType="fitXY" />
+        </LinearLayout>
 
-    <!-- Primary Balance -->
-    <LinearLayout
-        android:id="@+id/pocket_widget_balance_area"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:gravity="center_vertical"
-        android:orientation="vertical">
-
-        <TextView
-            android:id="@+id/pocket_widget_value"
+        <!-- Bottom Action: Quick Passing Expense -->
+        <LinearLayout
+            android:id="@+id/pocket_widget_expense_btn"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="200 درهم"
-            android:textAlignment="viewStart"
-            android:textColor="#B45309"
-            android:textSize="21sp"
-            android:textStyle="bold" />
+            android:layout_height="38dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/widget_btn_emerald_light"
+            android:contentDescription="تسجيل مصروف عابر سريع"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp">
 
-        <TextView
-            android:id="@+id/pocket_widget_rial"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="4000 ريال"
-            android:textAlignment="viewStart"
-            android:textColor="#4E655B"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            <ImageView
+                android:id="@+id/pocket_widget_expense_icon"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_widget_expense" />
 
-        <ImageView
-            android:id="@+id/pocket_widget_progress_img"
-            android:layout_width="match_parent"
-            android:layout_height="6dp"
-            android:layout_marginTop="8dp"
-            android:contentDescription="@null"
-            android:scaleType="fitXY" />
+            <TextView
+                android:id="@+id/pocket_widget_expense_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="+ مصروف عابر"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
     </LinearLayout>
-
-    <!-- Bottom Action: Quick Passing Expense -->
-    <LinearLayout
-        android:id="@+id/pocket_widget_expense_btn"
-        android:layout_width="match_parent"
-        android:layout_height="38dp"
-        android:layout_marginTop="6dp"
-        android:background="@drawable/widget_btn_emerald_light"
-        android:contentDescription="تسجيل مصروف عابر سريع"
-        android:gravity="center"
-        android:orientation="horizontal"
-        android:paddingStart="10dp"
-        android:paddingEnd="10dp">
-
-        <ImageView
-            android:id="@+id/pocket_widget_expense_icon"
-            android:layout_width="16dp"
-            android:layout_height="16dp"
-            android:contentDescription="@null"
-            android:src="@drawable/ic_widget_expense" />
-
-        <TextView
-            android:id="@+id/pocket_widget_expense_label"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="+ مصروف عابر"
-            android:textColor="#FFFFFF"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-</LinearLayout>
+</FrameLayout>

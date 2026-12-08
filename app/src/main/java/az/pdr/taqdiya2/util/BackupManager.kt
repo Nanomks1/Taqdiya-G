@@ -5,6 +5,7 @@ import az.pdr.taqdiya2.data.local.AppSettingsEntity
 import az.pdr.taqdiya2.data.local.DictionaryItemEntity
 import az.pdr.taqdiya2.data.local.PassingExpenseEntity
 import az.pdr.taqdiya2.data.local.PriceHistoryEntity
+import az.pdr.taqdiya2.data.local.RecurringItemEntity
 import az.pdr.taqdiya2.data.local.ShoppingItemEntity
 import az.pdr.taqdiya2.data.local.ShoppingRoundEntity
 import az.pdr.taqdiya2.data.local.VendorEntity
@@ -22,7 +23,8 @@ data class FullBackupPayload(
     val passingExpenses: List<PassingExpenseEntity>,
     val dictionaryItems: List<DictionaryItemEntity>,
     val priceHistory: List<PriceHistoryEntity>,
-    val appSettings: AppSettingsEntity
+    val appSettings: AppSettingsEntity,
+    val recurringItems: List<RecurringItemEntity> = emptyList()
 )
 
 data class AutoBackupInfo(
@@ -92,7 +94,7 @@ object BackupManager {
             "VAZIRMATN", "RUBIK", "BALOO", "SYSTEM" -> payload.appSettings.fontFamilyKey
             else -> "IBM_PLEX"
         }
-        val normalizedPalette = if (payload.appSettings.colorPalette == "VIBRANT_COBALT") "VIBRANT_COBALT" else "TERRACOTTA"
+        val normalizedPalette = AppThemeCatalog.normalizePalette(payload.appSettings.colorPalette)
         val normalizedAnim = if (payload.appSettings.animationMode == "OFF") "OFF" else "LIGHT"
         val settingsObj = JSONObject().apply {
             put("themeMode", payload.appSettings.themeMode)
@@ -133,6 +135,9 @@ object BackupManager {
             put("trashRetentionDays", payload.appSettings.trashRetentionDays)
             put("shareIncludeEstimatedPrices", payload.appSettings.shareIncludeEstimatedPrices)
             put("shareBulletStyle", payload.appSettings.shareBulletStyle)
+            put("widgetBackgroundOpacity", WidgetSortHelper.normalizeOpacity(payload.appSettings.widgetBackgroundOpacity))
+            put("widgetSortMode", WidgetSortHelper.normalizeSortMode(payload.appSettings.widgetSortMode))
+            put("quickCaptureNotificationEnabled", payload.appSettings.quickCaptureNotificationEnabled)
         }
         root.put("appSettings", settingsObj)
 
@@ -193,6 +198,8 @@ object BackupManager {
                     put("createdAt", item.createdAt)
                     put("isDeleted", item.isDeleted)
                     if (item.deletedAt != null) put("deletedAt", item.deletedAt)
+                    put("isPinned", item.isPinned)
+                    put("recurrenceRule", item.recurrenceRule)
                 }
             )
         }
@@ -274,6 +281,26 @@ object BackupManager {
         }
         root.put("priceHistory", historyArr)
 
+        // 9. Recurring Items
+        val recurringArr = JSONArray()
+        payload.recurringItems.forEach { r ->
+            recurringArr.put(
+                JSONObject().apply {
+                    put("id", r.id)
+                    put("name", r.name)
+                    put("normalizedName", r.normalizedName)
+                    put("note", r.note)
+                    put("vendorId", r.vendorId)
+                    put("recurrenceRule", r.recurrenceRule)
+                    put("isPinned", r.isPinned)
+                    put("isEnabled", r.isEnabled)
+                    put("lastTriggeredAt", r.lastTriggeredAt)
+                    put("nextDueAt", r.nextDueAt)
+                }
+            )
+        }
+        root.put("recurringItems", recurringArr)
+
         return root.toString(2)
     }
 
@@ -303,11 +330,7 @@ object BackupManager {
                     privacyMaskAmounts = settingsObj.optBoolean("privacyMaskAmounts", false),
                     privacyMaskPocketOnly = settingsObj.optBoolean("privacyMaskPocketOnly", false),
                     pinCode = PinSecurityUtil.normalizeForStorage(settingsObj.optString("pinCode", "")),
-                    colorPalette = if (settingsObj.optString("colorPalette", "TERRACOTTA") == "VIBRANT_COBALT") {
-                        "VIBRANT_COBALT"
-                    } else {
-                        "TERRACOTTA"
-                    },
+                    colorPalette = AppThemeCatalog.normalizePalette(settingsObj.optString("colorPalette", AppThemeCatalog.PALETTE_TERRACOTTA)),
                     animationMode = if (settingsObj.optString("animationMode", "LIGHT") == "OFF") {
                         "OFF"
                     } else {
@@ -370,7 +393,14 @@ object BackupManager {
                     shareBulletStyle = when (val style = settingsObj.optString("shareBulletStyle", "DASH")) {
                         "DOT", "NUMBER", "DASH" -> style
                         else -> "DASH"
-                    }
+                    },
+                    widgetBackgroundOpacity = WidgetSortHelper.normalizeOpacity(
+                        settingsObj.optInt("widgetBackgroundOpacity", 100)
+                    ),
+                    widgetSortMode = WidgetSortHelper.normalizeSortMode(
+                        settingsObj.optString("widgetSortMode", WidgetSortHelper.MODE_PINNED_RECENT)
+                    ),
+                    quickCaptureNotificationEnabled = settingsObj.optBoolean("quickCaptureNotificationEnabled", false)
                 )
             } else {
                 AppSettingsEntity()
@@ -435,7 +465,9 @@ object BackupManager {
                             totalDirhams = CurrencyFormatter.roundMoney(o.optDouble("totalDirhams", 0.0)),
                             createdAt = o.optLong("createdAt", System.currentTimeMillis()),
                             isDeleted = o.optBoolean("isDeleted", false),
-                            deletedAt = if (o.has("deletedAt") && !o.isNull("deletedAt")) o.getLong("deletedAt") else null
+                            deletedAt = if (o.has("deletedAt") && !o.isNull("deletedAt")) o.getLong("deletedAt") else null,
+                            isPinned = o.optBoolean("isPinned", false),
+                            recurrenceRule = RecurrenceHelper.normalizeRule(o.optString("recurrenceRule", ""))
                         )
                     )
                 }
@@ -523,6 +555,31 @@ object BackupManager {
                 }
             }
 
+            val recurringItems = buildList {
+                val arr = root.optJSONArray("recurringItems") ?: JSONArray()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val name = o.getString("name")
+                    val rule = RecurrenceHelper.normalizeRule(o.optString("recurrenceRule", ""))
+                    if (rule.isNotBlank()) {
+                        add(
+                            RecurringItemEntity(
+                                id = o.getLong("id"),
+                                name = name,
+                                normalizedName = o.optString("normalizedName", CurrencyFormatter.normalizeArabicName(name)),
+                                note = o.optString("note", ""),
+                                vendorId = o.getLong("vendorId"),
+                                recurrenceRule = rule,
+                                isPinned = o.optBoolean("isPinned", false),
+                                isEnabled = o.optBoolean("isEnabled", true),
+                                lastTriggeredAt = o.optLong("lastTriggeredAt", System.currentTimeMillis()),
+                                nextDueAt = o.optLong("nextDueAt", System.currentTimeMillis())
+                            )
+                        )
+                    }
+                }
+            }
+
             Result.success(
                 FullBackupPayload(
                     exportedAt = exportedAt,
@@ -533,7 +590,8 @@ object BackupManager {
                     passingExpenses = passingExpenses,
                     dictionaryItems = dictionaryItems,
                     priceHistory = priceHistory,
-                    appSettings = appSettings
+                    appSettings = appSettings,
+                    recurringItems = recurringItems
                 )
             )
         } catch (e: Exception) {

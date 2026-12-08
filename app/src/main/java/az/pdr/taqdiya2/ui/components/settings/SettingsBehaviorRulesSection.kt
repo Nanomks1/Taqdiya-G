@@ -1,5 +1,9 @@
 package az.pdr.taqdiya2.ui.components.settings
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,10 +31,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import az.pdr.taqdiya2.data.local.AppSettingsEntity
+import az.pdr.taqdiya2.quickcapture.QuickCaptureNotificationHelper
 import az.pdr.taqdiya2.util.CurrencyFormatter
 
 @Composable
@@ -38,6 +44,13 @@ fun SettingsBehaviorRulesSectionContent(
     settings: AppSettingsEntity,
     callbacks: SettingsHubCallbacks
 ) {
+    val context = LocalContext.current
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        callbacks.onSetQuickCaptureNotificationEnabled(isGranted)
+    }
+
     var draftRoundTitle by remember(settings.defaultRoundTitle) {
         mutableStateOf(settings.defaultRoundTitle)
     }
@@ -57,6 +70,24 @@ fun SettingsBehaviorRulesSectionContent(
         checked = settings.showPreDepartureEstimateStrip,
         onToggle = callbacks.onToggleShowPreDepartureEstimateStrip,
         testTag = "toggle_show_pre_departure_estimate"
+    )
+
+    SettingsSwitchRow(
+        title = "إشعار الإضافة السريعة من شريط الهاتف",
+        subtitle = "إشعار خفيف دائم يفتح الإضافة بلمسة واحدة (متاح أيضاً في لوحة التحكم السريع)",
+        checked = settings.quickCaptureNotificationEnabled,
+        onToggle = {
+            if (settings.quickCaptureNotificationEnabled) {
+                callbacks.onSetQuickCaptureNotificationEnabled(false)
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                !QuickCaptureNotificationHelper.hasNotificationPermission(context)
+            ) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                callbacks.onSetQuickCaptureNotificationEnabled(true)
+            }
+        },
+        testTag = "toggle_quick_capture_notification"
     )
 
     Text(

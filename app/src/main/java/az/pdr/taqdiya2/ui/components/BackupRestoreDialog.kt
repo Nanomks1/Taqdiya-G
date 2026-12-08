@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import az.pdr.taqdiya2.ui.viewmodel.HomePrepUiState
 import az.pdr.taqdiya2.util.BackupManager
+import az.pdr.taqdiya2.util.WidgetSortHelper
 import az.pdr.taqdiya2.widget.TaqdiyaPocketWidgetProvider
 import az.pdr.taqdiya2.widget.TaqdiyaQuickActionsWidgetProvider
 import az.pdr.taqdiya2.widget.TaqdiyaVendorBalanceWidgetProvider
@@ -80,6 +82,7 @@ fun BackupRestoreDialog(
     onExportBackupJson: suspend () -> String,
     onImportBackupJson: suspend (String) -> Result<String>,
     onNotifyMessage: (String) -> Unit,
+    onUpdateWidgetBackgroundOpacity: (Int) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -725,6 +728,75 @@ fun BackupRestoreDialog(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                            }
+                        }
+
+                        // Widget background opacity customization (Karui-inspired)
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "شفافية خلفية الودجتات:",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            val activeOpacity = WidgetSortHelper.normalizeOpacity(
+                                uiState.appSettings.widgetBackgroundOpacity
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(
+                                    100 to "100% صلب",
+                                    75 to "75%",
+                                    45 to "45%",
+                                    15 to "15% شفاف"
+                                ).forEach { (pct, label) ->
+                                    val selected = activeOpacity == pct
+                                    Surface(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 38.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable { onUpdateWidgetBackgroundOpacity(pct) }
+                                            .testTag("widget_opacity_$pct"),
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                        },
+                                        border = BorderStroke(
+                                            width = if (selected) 1.6.dp else 0.8.dp,
+                                            color = if (selected) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+                                            }
+                                        ),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (selected) {
+                                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                },
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
 

@@ -25,7 +25,9 @@ import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
+import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.Icon
@@ -63,7 +65,7 @@ fun WaitingMarketItemRow(
 ) {
     val isDark = LocalIsDarkTheme.current
     val hasQuickBuy = explicitMoneyDirhams != null && explicitMoneyDirhams > 0.0
-    val mutedIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+    val mutedIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.68f)
     val hasUsualPrice = showPriceTrendBadge && usualPriceEvaluation.referenceUsualDirhams > 0.0
 
     Row(
@@ -96,14 +98,36 @@ fun WaitingMarketItemRow(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Text(
-                    text = item.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (item.isPinned) {
+                        Icon(
+                            imageVector = Icons.Outlined.PushPin,
+                            contentDescription = "مثبت بالأعلى",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+                    Text(
+                        text = item.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (item.recurrenceRule.isNotBlank()) {
+                        Icon(
+                            imageVector = Icons.Outlined.Repeat,
+                            contentDescription = "غرض متكرر تلقائياً",
+                            tint = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+                }
                 if (item.note.isNotBlank() || hasUsualPrice) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

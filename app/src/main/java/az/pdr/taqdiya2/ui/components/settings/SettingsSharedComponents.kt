@@ -94,6 +94,7 @@ data class SettingsHubCallbacks(
     val onToggleShowRial: () -> Unit,
     val onUpdateFrequentChipsLimit: (Int) -> Unit,
     val onToggleShowPreDepartureEstimateStrip: () -> Unit,
+    val onSetQuickCaptureNotificationEnabled: (Boolean) -> Unit,
     val onUpdateStartupTabMode: (String) -> Unit,
     val onUpdateDefaultRoundTitle: (String) -> Unit,
     val onToggleAutoDateRoundTitle: () -> Unit,

@@ -86,15 +86,15 @@ fun Modifier.ambientCardShadow(
         this.shadow(
             elevation = elevation,
             shape = shape,
-            ambientColor = Color.Black.copy(alpha = 0.6f),
-            spotColor = Color.Black.copy(alpha = 0.6f)
+            ambientColor = Color.Black.copy(alpha = 0.40f),
+            spotColor = Color.Black.copy(alpha = 0.40f)
         )
     } else {
         this.shadow(
             elevation = elevation,
             shape = shape,
-            ambientColor = primary.copy(alpha = 0.24f),
-            spotColor = primary.copy(alpha = 0.18f)
+            ambientColor = primary.copy(alpha = 0.14f),
+            spotColor = primary.copy(alpha = 0.12f)
         )
     }
 }
@@ -103,9 +103,9 @@ fun Modifier.ambientCardShadow(
 fun ambientCardBorder(): BorderStroke {
     val isDark = LocalIsDarkTheme.current
     return if (isDark) {
-        BorderStroke(1.dp, Color.White.copy(alpha = 0.07f))
+        BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
     } else {
-        BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+        BorderStroke(0.6.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.36f))
     }
 }
 
@@ -228,9 +228,102 @@ private val VibrantCobaltDarkColorScheme = darkColorScheme(
     outline = CobaltOutlineDark
 )
 
+private val KaruiAmberLightColorScheme = lightColorScheme(
+    primary = KaruiAmberPrimaryLight,
+    onPrimary = KaruiAmberOnPrimaryLight,
+    primaryContainer = KaruiAmberPrimaryContainerLight,
+    onPrimaryContainer = KaruiAmberOnPrimaryContainerLight,
+    secondary = TerracottaSecondaryLight,
+    onSecondary = OnTerracottaSecondaryLight,
+    secondaryContainer = KaruiAmberPrimaryContainerLight,
+    onSecondaryContainer = KaruiAmberOnPrimaryContainerLight,
+    tertiary = OliveTertiaryLight,
+    onTertiary = OnOliveTertiaryLight,
+    tertiaryContainer = OliveContainerLight,
+    onTertiaryContainer = OnOliveContainerLight,
+    background = KaruiAmberBackgroundLight,
+    onBackground = KaruiAmberOnBackgroundLight,
+    surface = KaruiAmberSurfaceLight,
+    onSurface = KaruiAmberOnSurfaceLight,
+    surfaceVariant = KaruiAmberSurfaceVariantLight,
+    onSurfaceVariant = KaruiAmberOnSurfaceVariantLight,
+    outline = KaruiAmberOutlineLight
+)
+
+private val KaruiAmberDarkColorScheme = darkColorScheme(
+    primary = KaruiAmberPrimaryDark,
+    onPrimary = KaruiAmberOnPrimaryDark,
+    primaryContainer = KaruiAmberPrimaryContainerDark,
+    onPrimaryContainer = KaruiAmberOnPrimaryContainerDark,
+    secondary = KaruiAmberSecondaryDark,
+    onSecondary = KaruiAmberOnSecondaryDark,
+    secondaryContainer = KaruiAmberSecondaryContainerDark,
+    onSecondaryContainer = KaruiAmberOnSecondaryContainerDark,
+    tertiary = KaruiAmberTertiaryDark,
+    onTertiary = KaruiAmberOnTertiaryDark,
+    tertiaryContainer = KaruiAmberTertiaryContainerDark,
+    onTertiaryContainer = KaruiAmberOnTertiaryContainerDark,
+    background = KaruiAmberBackgroundDark,
+    onBackground = KaruiAmberOnBackgroundDark,
+    surface = KaruiAmberSurfaceDark,
+    onSurface = KaruiAmberOnSurfaceDark,
+    surfaceVariant = KaruiAmberSurfaceVariantDark,
+    onSurfaceVariant = KaruiAmberOnSurfaceVariantDark,
+    outline = KaruiAmberOutlineDark
+)
+
+private val KaruiOledLightColorScheme = lightColorScheme(
+    primary = KaruiOledPrimaryLight,
+    onPrimary = KaruiOledOnPrimaryLight,
+    primaryContainer = KaruiOledPrimaryContainerLight,
+    onPrimaryContainer = KaruiOledOnPrimaryContainerLight,
+    secondary = KaruiOledPrimaryLight,
+    onSecondary = KaruiOledOnPrimaryLight,
+    secondaryContainer = KaruiOledSurfaceVariantLight,
+    onSecondaryContainer = KaruiOledOnBackgroundLight,
+    tertiary = OliveTertiaryLight,
+    onTertiary = OnOliveTertiaryLight,
+    tertiaryContainer = OliveContainerLight,
+    onTertiaryContainer = OnOliveContainerLight,
+    background = KaruiOledBackgroundLight,
+    onBackground = KaruiOledOnBackgroundLight,
+    surface = KaruiOledSurfaceLight,
+    onSurface = KaruiOledOnSurfaceLight,
+    surfaceVariant = KaruiOledSurfaceVariantLight,
+    onSurfaceVariant = KaruiOledOnSurfaceVariantLight,
+    outline = KaruiOledOutlineLight
+)
+
+private val KaruiOledDarkColorScheme = darkColorScheme(
+    primary = KaruiOledPrimaryDark,
+    onPrimary = KaruiOledOnPrimaryDark,
+    primaryContainer = KaruiOledPrimaryContainerDark,
+    onPrimaryContainer = KaruiOledOnPrimaryContainerDark,
+    secondary = KaruiOledSecondaryDark,
+    onSecondary = KaruiOledOnSecondaryDark,
+    secondaryContainer = KaruiOledSecondaryContainerDark,
+    onSecondaryContainer = KaruiOledOnSecondaryContainerDark,
+    tertiary = KaruiOledTertiaryDark,
+    onTertiary = KaruiOledOnTertiaryDark,
+    tertiaryContainer = KaruiOledTertiaryContainerDark,
+    onTertiaryContainer = KaruiOledOnTertiaryContainerDark,
+    background = KaruiOledBackgroundDark,
+    onBackground = KaruiOledOnBackgroundDark,
+    surface = KaruiOledSurfaceDark,
+    onSurface = KaruiOledOnSurfaceDark,
+    surfaceVariant = KaruiOledSurfaceVariantDark,
+    onSurfaceVariant = KaruiOledOnSurfaceVariantDark,
+    outline = KaruiOledOutlineDark
+)
+
 fun resolveColorScheme(colorPalette: String, darkTheme: Boolean): ColorScheme {
-    return when (colorPalette) {
-        "VIBRANT_COBALT" -> if (darkTheme) VibrantCobaltDarkColorScheme else VibrantCobaltLightColorScheme
+    return when (az.pdr.taqdiya2.util.AppThemeCatalog.normalizePalette(colorPalette)) {
+        az.pdr.taqdiya2.util.AppThemeCatalog.PALETTE_VIBRANT_COBALT ->
+            if (darkTheme) VibrantCobaltDarkColorScheme else VibrantCobaltLightColorScheme
+        az.pdr.taqdiya2.util.AppThemeCatalog.PALETTE_KARUI_AMBER ->
+            if (darkTheme) KaruiAmberDarkColorScheme else KaruiAmberLightColorScheme
+        az.pdr.taqdiya2.util.AppThemeCatalog.PALETTE_KARUI_OLED ->
+            if (darkTheme) KaruiOledDarkColorScheme else KaruiOledLightColorScheme
         else -> if (darkTheme) TerracottaDarkColorScheme else TerracottaLightColorScheme
     }
 }

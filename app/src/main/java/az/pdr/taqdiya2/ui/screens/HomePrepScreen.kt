@@ -127,7 +127,7 @@ fun HomePrepScreen(
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 84.dp),
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 104.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // 1. Single Compact Action Strip (البائعون، القاموس، الأثمنة + بحث أيقوني)
@@ -567,6 +567,10 @@ fun HomePrepScreen(
                 val vendorsToShow = uiState.vendors.filter { groupedByVendor.containsKey(it.id) }
                 items(vendorsToShow, key = { "vendor_group_${it.id}" }) { vendor ->
                     val vendorItems = groupedByVendor[vendor.id].orEmpty()
+                        .sortedWith(
+                            compareByDescending<ShoppingItemEntity> { it.isPinned }
+                                .thenByDescending { it.createdAt }
+                        )
                     CompactVendorPrepCard(
                         vendor = vendor,
                         items = vendorItems,
@@ -580,14 +584,14 @@ fun HomePrepScreen(
         }
 
         // Sleek Floating Pill FAB ("+ إضافة سريعة") in bottom-end (bottom-left in RTL)
-        val fabShape = RoundedCornerShape(16.dp)
+        val fabShape = RoundedCornerShape(14.dp)
         Surface(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .padding(horizontal = 14.dp, vertical = 12.dp)
                 .heightIn(min = 48.dp)
                 .tactilePressScale()
-                .ambientCardShadow(shape = fabShape, elevation = 8.dp)
+                .ambientCardShadow(shape = fabShape, elevation = 6.dp)
                 .clip(fabShape)
                 .clickable {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -599,19 +603,19 @@ fun HomePrepScreen(
             shape = fabShape
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Icon(
                     imageVector = Icons.Outlined.GridView,
                     contentDescription = "لوحة الإضافة السريعة",
                     tint = heroPrimaryContentColor(),
-                    modifier = Modifier.size(19.dp)
+                    modifier = Modifier.size(18.dp)
                 )
                 Text(
                     text = "+ إضافة سريعة",
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.labelLarge,
                     color = heroPrimaryContentColor(),
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -763,6 +767,8 @@ private fun CompactVendorPrepCard(
                 CompactPrepItemRow(
                     itemName = item.name,
                     itemNote = item.note,
+                    isPinned = item.isPinned,
+                    recurrenceRule = item.recurrenceRule,
                     onEditClick = { onEditItem(item) },
                     onDeleteClick = { onDeleteItem(item) },
                     editContentDescription = "تعديل الغرض",

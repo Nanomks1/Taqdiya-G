@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -27,6 +29,8 @@
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="az.pdr.taqdiya2.action.REFRESH_WIDGET" />
                 <action android:name="az.pdr.taqdiya2.action.TOGGLE_PRIVACY_MASK" />
+                <action android:name="az.pdr.taqdiya2.action.CYCLE_WIDGET_SORT" />
+                <action android:name="az.pdr.taqdiya2.action.WIDGET_ITEM_ACTION" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -83,6 +87,17 @@
             android:name=".widget.TaqdiyaVendorBalanceService"
             android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+        <service
+            android:name=".quickcapture.QuickCaptureTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_widget_add"
+            android:label="@string/qs_tile_quick_add_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

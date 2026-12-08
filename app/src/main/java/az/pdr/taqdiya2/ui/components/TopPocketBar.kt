@@ -50,6 +50,7 @@ fun TopPocketBar(
     initialPocketDirhams: Double,
     totalActualSpentDirhams: Double = 0.0,
     totalMissingItemsCount: Int,
+    purchasedItemsCount: Int = 0,
     privacyMaskAmounts: Boolean = CurrencyFormatter.privacyMaskState,
     showRial: Boolean = CurrencyFormatter.showRialState,
     onTogglePrivacyMask: () -> Unit = {},
@@ -89,18 +90,29 @@ fun TopPocketBar(
                         overflow = TextOverflow.Ellipsis
                     )
 
+                    val totalRoundItems = totalMissingItemsCount + purchasedItemsCount
+                    val badgeLabel = when {
+                        purchasedItemsCount > 0 && totalMissingItemsCount == 0 ->
+                            "تم الكل ✓ ($purchasedItemsCount)"
+                        purchasedItemsCount > 0 && totalRoundItems > 0 -> {
+                            val pct = ((purchasedItemsCount * 100f) / totalRoundItems).toInt().coerceIn(0, 100)
+                            "باقي $totalMissingItemsCount • تم $purchasedItemsCount ($pct%)"
+                        }
+                        else -> CurrencyFormatter.formatItemsCount(totalMissingItemsCount)
+                    }
                     Surface(
                         color = MaterialTheme.colorScheme.secondaryContainer,
                         shape = RoundedCornerShape(7.dp),
                         modifier = Modifier.testTag("top_bar_missing_count_badge")
                     ) {
                         Text(
-                            text = CurrencyFormatter.formatItemsCount(totalMissingItemsCount),
+                            text = badgeLabel,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                         )
                     }

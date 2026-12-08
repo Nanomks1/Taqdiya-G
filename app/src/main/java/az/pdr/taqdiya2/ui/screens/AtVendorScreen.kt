@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.Check
@@ -419,7 +420,7 @@ fun AtVendorScreen(
 
                         Surface(
                             modifier = Modifier
-                                .heightIn(min = 30.dp)
+                                .size(32.dp)
                                 .tactilePressScale()
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable(onClick = onToggleKeepScreenAwake)
@@ -432,32 +433,24 @@ fun AtVendorScreen(
                             border = if (uiState.keepScreenAwakeInMarket) null else ambientCardBorder(),
                             shape = RoundedCornerShape(10.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
+                            Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = Icons.Outlined.LightMode,
-                                    contentDescription = "إضاءة الشاشة",
+                                    imageVector = if (uiState.keepScreenAwakeInMarket) {
+                                        Icons.Filled.LightMode
+                                    } else {
+                                        Icons.Outlined.LightMode
+                                    },
+                                    contentDescription = if (uiState.keepScreenAwakeInMarket) {
+                                        "إبقاء الشاشة مضاءة مفعّل"
+                                    } else {
+                                        "تفعيل إبقاء الشاشة مضاءة"
+                                    },
                                     tint = if (uiState.keepScreenAwakeInMarket) {
                                         MaterialTheme.colorScheme.onTertiaryContainer
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant
                                     },
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = if (uiState.keepScreenAwakeInMarket) "مضاءة" else "عادية",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (uiState.keepScreenAwakeInMarket) {
-                                        MaterialTheme.colorScheme.onTertiaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    softWrap = false
+                                    modifier = Modifier.size(17.dp)
                                 )
                             }
                         }
@@ -584,6 +577,10 @@ fun AtVendorScreen(
                 }
                 val pageWaiting = remember(pageItems) {
                     pageItems.filter { !it.isPurchased }
+                        .sortedWith(
+                            compareByDescending<ShoppingItemEntity> { it.isPinned }
+                                .thenByDescending { it.createdAt }
+                        )
                 }
                 val pagePurchased = remember(pageItems) {
                     pageItems.filter { it.isPurchased }
@@ -750,20 +747,38 @@ fun AtVendorScreen(
                                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        CalmOutlinedActionButton(
-                                            text = "صرف عالق",
-                                            icon = Icons.Outlined.Handshake,
-                                            iconContentDescription = "الصرف العالق",
-                                            iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            minHeight = 30.dp,
-                                            horizontalPadding = 7.dp,
-                                            verticalPadding = 4.dp,
-                                            onClick = {
-                                                onSelectMarketVendor(pageVendor.id)
-                                                pendingBalanceVendorId = pageVendor.id
+                                        val hasPendingBal = abs(pageVendor.pendingBalanceDirhams) > 0.009
+                                        Surface(
+                                            modifier = Modifier
+                                                .size(32.dp)
+                                                .tactilePressScale()
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .clickable {
+                                                    onSelectMarketVendor(pageVendor.id)
+                                                    pendingBalanceVendorId = pageVendor.id
+                                                }
+                                                .testTag("market_vendor_pending_balance_button"),
+                                            color = if (hasPendingBal) {
+                                                MaterialTheme.colorScheme.tertiaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
                                             },
-                                            modifier = Modifier.testTag("market_vendor_pending_balance_button")
-                                        )
+                                            border = if (hasPendingBal) null else ambientCardBorder(),
+                                            shape = RoundedCornerShape(10.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Handshake,
+                                                    contentDescription = "الصرف العالق",
+                                                    tint = if (hasPendingBal) {
+                                                        MaterialTheme.colorScheme.onTertiaryContainer
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                                    },
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
 
                                         CalmOutlinedActionButton(
                                             text = "غرض",

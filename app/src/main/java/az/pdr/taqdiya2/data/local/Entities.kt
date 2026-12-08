@@ -50,7 +50,26 @@ data class ShoppingItemEntity(
     val totalDirhams: Double = 0.0,
     val createdAt: Long = System.currentTimeMillis(),
     val isDeleted: Boolean = false,
-    val deletedAt: Long? = null
+    val deletedAt: Long? = null,
+    val isPinned: Boolean = false,
+    val recurrenceRule: String = ""
+)
+
+@Entity(
+    tableName = "recurring_items",
+    indices = [Index("normalizedName")]
+)
+data class RecurringItemEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val normalizedName: String,
+    val note: String = "",
+    val vendorId: Long,
+    val recurrenceRule: String = "WEEKLY",
+    val isPinned: Boolean = false,
+    val isEnabled: Boolean = true,
+    val lastTriggeredAt: Long = System.currentTimeMillis(),
+    val nextDueAt: Long = System.currentTimeMillis()
 )
 
 @Entity(
@@ -132,7 +151,7 @@ data class AppSettingsEntity(
     val privacyMaskPocketOnly: Boolean = false,
     // رمز قفل التطبيق السري (4 أرقام، فارغ يعني بدون قفل)
     val pinCode: String = "",
-    // نسق الألوان المختار: "TERRACOTTA", "CALM_SAGE", "VIBRANT_COBALT", "ROYAL_PLUM"
+    // نسق الألوان المختار: "TERRACOTTA", "VIBRANT_COBALT", "KARUI_AMBER", "KARUI_OLED"
     val colorPalette: String = "TERRACOTTA",
     // وضع الحركات البصرية (Animations): "FULL" (كاملة), "LIGHT" (خفيفة), "OFF" (إطفاء)
     val animationMode: String = "LIGHT",
@@ -176,7 +195,11 @@ data class AppSettingsEntity(
     val trashRetentionDays: Int = 30,
     // خيارات مشاركة القائمة (واتساب)
     val shareIncludeEstimatedPrices: Boolean = false,
-    val shareBulletStyle: String = "DASH"
+    val shareBulletStyle: String = "DASH",
+    // خيارات الويدجت والإضافة السريعة من شريط الإشعارات (مستوحاة من Karui)
+    val widgetBackgroundOpacity: Int = 100,
+    val widgetSortMode: String = "PINNED_RECENT",
+    val quickCaptureNotificationEnabled: Boolean = false
 ) {
     companion object {
         const val DEFAULT_WEIGHT_UNITS_CSV =

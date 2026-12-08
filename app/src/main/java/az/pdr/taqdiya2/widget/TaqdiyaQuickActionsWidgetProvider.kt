@@ -93,6 +93,13 @@ class TaqdiyaQuickActionsWidgetProvider : AppWidgetProvider() {
                 themeMode = snapshot.settings.themeMode,
                 colorPalette = snapshot.settings.colorPalette
             )
+            val bgBitmap = WidgetThemeHelper.createRoundedBackgroundBitmap(
+                widthPx = 600,
+                heightPx = 300,
+                fillColor = palette.rootBgFillColor,
+                strokeColor = palette.rootBgStrokeColor,
+                opacityPercent = snapshot.settings.widgetBackgroundOpacity
+            )
 
             val addItemPI = WidgetContracts.createOpenAppPendingIntent(
                 context, 3001, WidgetContracts.DEST_QUICK_ADD
@@ -118,7 +125,7 @@ class TaqdiyaQuickActionsWidgetProvider : AppWidgetProvider() {
             for (widgetId in appWidgetIds) {
                 val views = RemoteViews(context.packageName, R.layout.widget_taqdiya_quick_actions)
 
-                views.setInt(R.id.quick_widget_root, "setBackgroundResource", palette.rootBackgroundRes)
+                views.setImageViewBitmap(R.id.quick_widget_bg_image, bgBitmap)
                 views.setInt(R.id.quick_btn_add_item, "setBackgroundResource", palette.primaryButtonBackgroundRes)
                 views.setInt(R.id.quick_btn_expense, "setBackgroundResource", palette.subtleButtonBackgroundRes)
                 views.setInt(R.id.quick_btn_vendor, "setBackgroundResource", palette.subtleButtonBackgroundRes)

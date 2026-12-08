@@ -1,198 +1,231 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/widget_root_container"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root_frame"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_bg_emerald_light"
-    android:layoutDirection="rtl"
-    android:orientation="vertical"
-    android:padding="12dp">
+    android:layoutDirection="rtl">
 
-    <!-- Header Row: Title + Count + Quick Add + Privacy Eye + Refresh -->
-    <LinearLayout
+    <ImageView
+        android:id="@+id/widget_root_bg_image"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="fitXY" />
 
-        <LinearLayout
-            android:id="@+id/widget_header_open_app"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:id="@+id/widget_title"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="كناش التقدية"
-                android:textColor="#0F1F18"
-                android:textSize="16sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/widget_missing_badge"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:text="• 0 نواقص"
-                android:textColor="#0A6847"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <FrameLayout
-            android:id="@+id/widget_privacy_btn"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_marginEnd="4dp"
-            android:background="@drawable/widget_btn_subtle_light"
-            android:contentDescription="إظهار أو إخفاء المبالغ">
-
-            <ImageView
-                android:id="@+id/widget_privacy_icon"
-                android:layout_width="18dp"
-                android:layout_height="18dp"
-                android:layout_gravity="center"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_widget_eye_open" />
-        </FrameLayout>
-
-        <FrameLayout
-            android:id="@+id/widget_refresh_btn"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_marginEnd="6dp"
-            android:background="@drawable/widget_btn_subtle_light"
-            android:contentDescription="تحديث الويدجت">
-
-            <ImageView
-                android:id="@+id/widget_refresh_icon"
-                android:layout_width="18dp"
-                android:layout_height="18dp"
-                android:layout_gravity="center"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_widget_refresh" />
-        </FrameLayout>
-
-        <LinearLayout
-            android:id="@+id/widget_quick_add_btn"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:background="@drawable/widget_btn_emerald_light"
-            android:contentDescription="إضافة غرض جديد لقائمة النواقص"
-            android:gravity="center"
-            android:orientation="horizontal"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp">
-
-            <ImageView
-                android:id="@+id/widget_quick_add_icon"
-                android:layout_width="16dp"
-                android:layout_height="16dp"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_widget_add" />
-
-            <TextView
-                android:id="@+id/widget_quick_add_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
-                android:text="غرض"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-    </LinearLayout>
-
-    <!-- Pocket Balance + Progress Card -->
     <LinearLayout
-        android:id="@+id/widget_pocket_card"
+        android:id="@+id/widget_root_container"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:background="@drawable/widget_inner_emerald_light"
+        android:layout_height="match_parent"
         android:orientation="vertical"
-        android:paddingStart="12dp"
-        android:paddingTop="8dp"
-        android:paddingEnd="12dp"
-        android:paddingBottom="8dp">
+        android:padding="12dp">
 
+        <!-- Header Row: Title + Count + Sort + Privacy Eye + Refresh + Quick Add -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <TextView
-                android:id="@+id/widget_pocket_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="الباقي في الجيب"
-                android:textColor="#4E655B"
-                android:textSize="12sp" />
-
-            <TextView
-                android:id="@+id/widget_pocket_value"
+            <LinearLayout
+                android:id="@+id/widget_header_open_app"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="200 درهم"
-                android:textAlignment="viewStart"
-                android:textColor="#B45309"
-                android:textSize="16sp"
-                android:textStyle="bold" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-            <TextView
-                android:id="@+id/widget_pocket_rial"
+                <TextView
+                    android:id="@+id/widget_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="التقدية"
+                    android:textColor="#0F1F18"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/widget_missing_badge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="• 0"
+                    android:textColor="#0A6847"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <FrameLayout
+                android:id="@+id/widget_sort_btn"
+                android:layout_width="34dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/widget_btn_subtle_light"
+                android:contentDescription="تغيير ترتيب القائمة">
+
+                <ImageView
+                    android:id="@+id/widget_sort_icon"
+                    android:layout_width="17dp"
+                    android:layout_height="17dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_widget_sort" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/widget_privacy_btn"
+                android:layout_width="34dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/widget_btn_subtle_light"
+                android:contentDescription="إظهار أو إخفاء المبالغ">
+
+                <ImageView
+                    android:id="@+id/widget_privacy_icon"
+                    android:layout_width="17dp"
+                    android:layout_height="17dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_widget_eye_open" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/widget_refresh_btn"
+                android:layout_width="34dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="5dp"
+                android:background="@drawable/widget_btn_subtle_light"
+                android:contentDescription="تحديث الويدجت">
+
+                <ImageView
+                    android:id="@+id/widget_refresh_icon"
+                    android:layout_width="17dp"
+                    android:layout_height="17dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_widget_refresh" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:id="@+id/widget_quick_add_btn"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="4000 ريال"
-                android:textColor="#4E655B"
-                android:textSize="12sp"
-                android:textStyle="bold" />
+                android:layout_height="36dp"
+                android:background="@drawable/widget_btn_emerald_light"
+                android:contentDescription="إضافة غرض جديد لقائمة النواقص"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingStart="9dp"
+                android:paddingEnd="9dp">
+
+                <ImageView
+                    android:id="@+id/widget_quick_add_icon"
+                    android:layout_width="15dp"
+                    android:layout_height="15dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_widget_add" />
+
+                <TextView
+                    android:id="@+id/widget_quick_add_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="3dp"
+                    android:text="غرض"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
         </LinearLayout>
 
-        <ImageView
-            android:id="@+id/widget_pocket_progress_img"
+        <!-- Pocket Balance + Progress Card -->
+        <LinearLayout
+            android:id="@+id/widget_pocket_card"
             android:layout_width="match_parent"
-            android:layout_height="6dp"
-            android:layout_marginTop="6dp"
-            android:contentDescription="@null"
-            android:scaleType="fitXY" />
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/widget_inner_emerald_light"
+            android:orientation="vertical"
+            android:paddingStart="12dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="8dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/widget_pocket_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="الباقي في الجيب"
+                    android:textColor="#4E655B"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/widget_pocket_value"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="200 درهم"
+                    android:textAlignment="viewStart"
+                    android:textColor="#B45309"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/widget_pocket_rial"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="4000 ريال"
+                    android:textColor="#4E655B"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <ImageView
+                android:id="@+id/widget_pocket_progress_img"
+                android:layout_width="match_parent"
+                android:layout_height="6dp"
+                android:layout_marginTop="6dp"
+                android:contentDescription="@null"
+                android:scaleType="fitXY" />
+        </LinearLayout>
+
+        <!-- Scrollable Missing Items List -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="8dp"
+            android:layout_weight="1">
+
+            <ListView
+                android:id="@+id/widget_missing_list"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:divider="@android:color/transparent"
+                android:dividerHeight="6dp"
+                android:scrollbars="none" />
+
+            <TextView
+                android:id="@+id/widget_missing_empty"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:text="لا توجد نواقص معلقة — اضغط + للإضافة"
+                android:textColor="#4E655B"
+                android:textSize="13sp"
+                android:visibility="gone" />
+        </FrameLayout>
+
     </LinearLayout>
-
-    <!-- Scrollable Missing Items List -->
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginTop="8dp"
-        android:layout_weight="1">
-
-        <ListView
-            android:id="@+id/widget_missing_list"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:divider="@android:color/transparent"
-            android:dividerHeight="6dp"
-            android:scrollbars="none" />
-
-        <TextView
-            android:id="@+id/widget_missing_empty"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:gravity="center"
-            android:text="لا توجد نواقص معلقة — اضغط + للإضافة"
-            android:textColor="#4E655B"
-            android:textSize="13sp"
-            android:visibility="gone" />
-    </FrameLayout>
-
-</LinearLayout>
+</FrameLayout>

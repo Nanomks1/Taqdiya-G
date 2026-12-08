@@ -90,6 +90,13 @@ class TaqdiyaPocketWidgetProvider : AppWidgetProvider() {
                 themeMode = snapshot.settings.themeMode,
                 colorPalette = snapshot.settings.colorPalette
             )
+            val bgBitmap = WidgetThemeHelper.createRoundedBackgroundBitmap(
+                widthPx = 360,
+                heightPx = 360,
+                fillColor = palette.rootBgFillColor,
+                strokeColor = palette.rootBgStrokeColor,
+                opacityPercent = snapshot.settings.widgetBackgroundOpacity
+            )
 
             val pocketValue = WidgetDataHelper.formatPocketPrimary(snapshot)
             val pocketRial = WidgetDataHelper.formatPocketRialOrHint(snapshot)
@@ -131,7 +138,7 @@ class TaqdiyaPocketWidgetProvider : AppWidgetProvider() {
             for (widgetId in appWidgetIds) {
                 val views = RemoteViews(context.packageName, R.layout.widget_taqdiya_pocket)
 
-                views.setInt(R.id.pocket_widget_root, "setBackgroundResource", palette.rootBackgroundRes)
+                views.setImageViewBitmap(R.id.pocket_widget_bg_image, bgBitmap)
                 views.setInt(R.id.pocket_widget_privacy_btn, "setBackgroundResource", palette.subtleButtonBackgroundRes)
                 views.setInt(R.id.pocket_widget_expense_btn, "setBackgroundResource", palette.primaryButtonBackgroundRes)
 

@@ -26,5 +26,6 @@
     <string name="widget_quick_actions_description">اختصارات سريعة لإضافة غرض أو مصروف عابر وأكثر سلع القاموس استخداماً</string>
     <string name="widget_vendor_balance_label">التقدية — صرف البائعين</string>
     <string name="widget_vendor_balance_description">يعرض البائعين الذين لديهم صرف معلق (بقا ليا عندو / بقا ليه عندي)</string>
+    <string name="qs_tile_quick_add_label">تقدية سريعة</string>
 </resources>
 

@@ -8,13 +8,15 @@ import az.pdr.taqdiya2.data.local.ShoppingItemEntity
 import az.pdr.taqdiya2.data.local.VendorEntity
 import az.pdr.taqdiya2.data.repository.TaqdiyaRepository
 import az.pdr.taqdiya2.util.CurrencyFormatter
+import az.pdr.taqdiya2.util.WidgetSortHelper
 
 data class WidgetMissingItem(
     val id: Long,
     val name: String,
     val note: String,
     val vendorId: Long,
-    val vendorName: String
+    val vendorName: String,
+    val isPinned: Boolean = false
 )
 
 data class WidgetQuickDictChip(
@@ -79,16 +81,29 @@ object WidgetDataHelper {
             0f
         }
 
+        val sortMode = WidgetSortHelper.normalizeSortMode(settings.widgetSortMode)
+        val comparator = when (sortMode) {
+            WidgetSortHelper.MODE_ALPHABETICAL -> compareByDescending<ShoppingItemEntity> { it.isPinned }
+                .thenBy { it.name }
+                .thenByDescending { it.createdAt }
+            WidgetSortHelper.MODE_VENDOR -> compareByDescending<ShoppingItemEntity> { it.isPinned }
+                .thenBy { vendorMap[it.vendorId]?.sortOrder ?: Int.MAX_VALUE }
+                .thenByDescending { it.createdAt }
+            else -> compareByDescending<ShoppingItemEntity> { it.isPinned }
+                .thenByDescending { it.createdAt }
+        }
+
         val missingItems = activeItems
             .filter { !it.isPurchased }
-            .sortedByDescending { it.createdAt }
+            .sortedWith(comparator)
             .map { item ->
                 WidgetMissingItem(
                     id = item.id,
                     name = item.name,
                     note = item.note,
                     vendorId = item.vendorId,
-                    vendorName = vendorMap[item.vendorId]?.name ?: "البائع"
+                    vendorName = vendorMap[item.vendorId]?.name ?: "البائع",
+                    isPinned = item.isPinned
                 )
             }
 
@@ -157,7 +172,6 @@ object WidgetDataHelper {
         val dao = AppDatabase.getInstance(appContext).taqdiyaDao()
         val repo = TaqdiyaRepository(dao)
         val current = dao.getAppSettingsOnce() ?: AppSettingsEntity()
-        // Security: if PIN is enabled and amounts are currently masked, require opening the app to unmask
         if (current.pinCode.isNotBlank() && current.privacyMaskAmounts) {
             val openIntent = WidgetContracts.createOpenAppIntent(appContext, WidgetContracts.DEST_HOME_PREP)
             appContext.startActivity(openIntent)
@@ -170,6 +184,74 @@ object WidgetDataHelper {
             .edit()
             .putBoolean("privacyMaskAmounts", updated.privacyMaskAmounts)
             .apply()
+        WidgetContracts.requestAllWidgetsUpdate(appContext)
+    }
+
+    suspend fun cycleWidgetSortMode(context: Context) {
+        val appContext = context.applicationContext
+        val dao = AppDatabase.getInstance(appContext).taqdiyaDao()
+        val repo = TaqdiyaRepository(dao)
+        repo.updateAppSettings { current ->
+            current.copy(widgetSortMode = WidgetSortHelper.nextSortMode(current.widgetSortMode))
+        }
+        WidgetContracts.requestAllWidgetsUpdate(appContext)
+    }
+
+    suspend fun checkOffItemFromWidget(context: Context, itemId: Long) {
+        if (itemId <= 0L) return
+        val appContext = context.applicationContext
+        val dao = AppDatabase.getInstance(appContext).taqdiyaDao()
+        val repo = TaqdiyaRepository(dao)
+        repo.ensureInitialized()
+
+        val activeRound = dao.getActiveRoundOnce() ?: return
+        val settings = dao.getAppSettingsOnce() ?: AppSettingsEntity()
+        val targetItem = dao.getItemsForRoundOnce(activeRound.id)
+            .firstOrNull { !it.isDeleted && !it.isPurchased && it.id == itemId }
+            ?: return
+
+        val noteIntent = CurrencyFormatter.parseShoppingNoteIntent(
+            itemName = targetItem.name,
+            note = targetItem.note,
+            fallbackPurchaseMode = targetItem.purchaseMode.ifBlank { settings.defaultPricingTab },
+            settings = settings
+        )
+        val normName = CurrencyFormatter.normalizeArabicName(targetItem.name)
+        val dictLastPrice = dao.getDictionaryItemByNormalizedName(normName)?.lastPriceDirhams ?: 0.0
+
+        val qty = targetItem.quantity.takeIf { it > 0.0 } ?: 1.0
+        val (mode, unitPriceDh, totalDh) = when {
+            targetItem.totalDirhams > 0.0 -> Triple(
+                targetItem.purchaseMode.ifBlank { "FIXED" },
+                if (targetItem.unitPriceDirhams > 0.0) targetItem.unitPriceDirhams else targetItem.totalDirhams,
+                CurrencyFormatter.roundMoney(targetItem.totalDirhams)
+            )
+            noteIntent.explicitMoneyDirhams != null && noteIntent.explicitMoneyDirhams > 0.0 -> Triple(
+                "FIXED",
+                noteIntent.explicitMoneyDirhams,
+                CurrencyFormatter.roundMoney(noteIntent.explicitMoneyDirhams)
+            )
+            targetItem.unitPriceDirhams > 0.0 -> Triple(
+                targetItem.purchaseMode.ifBlank { "FIXED" },
+                targetItem.unitPriceDirhams,
+                CurrencyFormatter.roundMoney(targetItem.unitPriceDirhams * qty)
+            )
+            dictLastPrice > 0.0 -> Triple(
+                "FIXED",
+                dictLastPrice,
+                CurrencyFormatter.roundMoney(dictLastPrice)
+            )
+            else -> Triple("FIXED", 0.0, 0.0)
+        }
+
+        repo.confirmItemPurchase(
+            item = targetItem,
+            purchaseMode = mode,
+            unitPriceDirhams = unitPriceDh,
+            quantity = qty,
+            cleaningFeeDirhams = targetItem.cleaningFeeDirhams,
+            totalDirhams = totalDh
+        )
         WidgetContracts.requestAllWidgetsUpdate(appContext)
     }
 

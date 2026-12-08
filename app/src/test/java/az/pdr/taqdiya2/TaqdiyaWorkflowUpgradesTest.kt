@@ -7,10 +7,12 @@ import az.pdr.taqdiya2.data.local.AppDatabase
 import az.pdr.taqdiya2.data.local.AppSettingsEntity
 import az.pdr.taqdiya2.data.local.DictionaryItemEntity
 import az.pdr.taqdiya2.data.local.PriceHistoryEntity
+import az.pdr.taqdiya2.data.local.RecurringItemEntity
 import az.pdr.taqdiya2.data.local.ShoppingItemEntity
 import az.pdr.taqdiya2.data.local.VendorEntity
 import az.pdr.taqdiya2.data.repository.BatchImportEntry
 import az.pdr.taqdiya2.data.repository.TaqdiyaRepository
+import az.pdr.taqdiya2.util.AppThemeCatalog
 import az.pdr.taqdiya2.util.BackupManager
 import az.pdr.taqdiya2.util.CurrencyFormatter
 import az.pdr.taqdiya2.util.EstimateSource
@@ -18,7 +20,9 @@ import az.pdr.taqdiya2.util.FullBackupPayload
 import az.pdr.taqdiya2.util.PendingCostEstimator
 import az.pdr.taqdiya2.util.PriceTrendAnalyzer
 import az.pdr.taqdiya2.util.PriceTrendStatus
+import az.pdr.taqdiya2.util.RecurrenceHelper
 import az.pdr.taqdiya2.util.WhatsAppListParser
+import az.pdr.taqdiya2.util.WidgetSortHelper
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -451,5 +455,107 @@ class TaqdiyaWorkflowUpgradesTest {
         assertEquals(7, loaded?.trashRetentionDays)
         assertEquals("REMEMBER_LAST", loaded?.startupTabMode)
         assertEquals("تقدية نهاية الأسبوع", loaded?.defaultRoundTitle)
+    }
+
+    @Test
+    fun `karui themes, recurrence shorthand parsing, and widget sort opacity helpers behave correctly`() {
+        assertEquals(AppThemeCatalog.PALETTE_KARUI_AMBER, AppThemeCatalog.normalizePalette("KARUI_AMBER"))
+        assertEquals(AppThemeCatalog.PALETTE_KARUI_OLED, AppThemeCatalog.normalizePalette("KARUI_OLED"))
+        assertEquals(AppThemeCatalog.PALETTE_TERRACOTTA, AppThemeCatalog.normalizePalette("UNKNOWN"))
+        assertTrue(AppThemeCatalog.isDarkFirstPalette(AppThemeCatalog.PALETTE_KARUI_AMBER))
+        assertTrue(AppThemeCatalog.isDarkFirstPalette(AppThemeCatalog.PALETTE_KARUI_OLED))
+        assertFalse(AppThemeCatalog.isDarkFirstPalette(AppThemeCatalog.PALETTE_TERRACOTTA))
+
+        val (dailyName, dailyRule) = RecurrenceHelper.parseRecurrenceInput("حليب !1d")
+        assertEquals("حليب", dailyName)
+        assertEquals(RecurrenceHelper.RULE_DAILY, dailyRule)
+
+        val (weeklyName, weeklyRule) = RecurrenceHelper.parseRecurrenceInput("خبز !1w")
+        assertEquals("خبز", weeklyName)
+        assertEquals(RecurrenceHelper.RULE_WEEKLY, weeklyRule)
+
+        val (monthlyName, monthlyRule) = RecurrenceHelper.parseRecurrenceInput("!1m زيت العود")
+        assertEquals("زيت العود", monthlyName)
+        assertEquals(RecurrenceHelper.RULE_MONTHLY, monthlyRule)
+
+        assertEquals(WidgetSortHelper.MODE_ALPHABETICAL, WidgetSortHelper.nextSortMode(WidgetSortHelper.MODE_PINNED_RECENT))
+        assertEquals(WidgetSortHelper.MODE_VENDOR, WidgetSortHelper.nextSortMode(WidgetSortHelper.MODE_ALPHABETICAL))
+        assertEquals(WidgetSortHelper.MODE_PINNED_RECENT, WidgetSortHelper.nextSortMode(WidgetSortHelper.MODE_VENDOR))
+        assertEquals(45, WidgetSortHelper.normalizeOpacity(50))
+        assertEquals(15, WidgetSortHelper.normalizeOpacity(5))
+    }
+
+    @Test
+    fun `pinning, recurring auto-injection, and backup payload preserve karui fields`() = runBlocking {
+        repository.ensureInitialized()
+        val dao = db.taqdiyaDao()
+        val round = dao.getActiveRoundOnce()!!
+        val vendor = dao.getActiveVendorsOnce().first()
+
+        val added = repository.addShoppingItemAndLearn(
+            roundId = round.id,
+            name = "قهوة",
+            note = "نص كيلو",
+            vendorId = vendor.id,
+            isPinned = true,
+            recurrenceRule = RecurrenceHelper.RULE_WEEKLY
+        )
+        assertTrue(added.isPinned)
+        assertEquals(RecurrenceHelper.RULE_WEEKLY, added.recurrenceRule)
+
+        val recurringList = dao.getRecurringItemsOnce()
+        assertEquals(1, recurringList.size)
+        assertEquals("قهوة", recurringList.first().name)
+
+        // Force due timestamp into the past and ensure processDueRecurringItems injects a fresh item when removed
+        dao.permanentlyDeleteShoppingItem(added.id)
+        dao.updateRecurringItem(recurringList.first().copy(nextDueAt = 100L))
+        val injectedCount = repository.processDueRecurringItems(nowMillis = 10_000_000L)
+        assertEquals(1, injectedCount)
+
+        val roundItems = dao.getItemsForRoundOnce(round.id).filter { !it.isDeleted }
+        assertTrue(roundItems.any { it.name == "قهوة" && it.recurrenceRule == RecurrenceHelper.RULE_WEEKLY })
+
+        // Calling processDueRecurringItems again should not duplicate because item already exists in active round
+        val duplicateInject = repository.processDueRecurringItems(nowMillis = 20_000_000L)
+        assertEquals(0, duplicateInject)
+
+        val backupPayload = FullBackupPayload(
+            exportedAt = 555555L,
+            vendors = listOf(vendor),
+            rounds = listOf(round),
+            shoppingItems = roundItems,
+            vendorPayments = emptyList(),
+            passingExpenses = emptyList(),
+            dictionaryItems = emptyList(),
+            priceHistory = emptyList(),
+            appSettings = AppSettingsEntity(
+                id = 1,
+                themeMode = "DARK",
+                colorPalette = AppThemeCatalog.PALETTE_KARUI_AMBER,
+                widgetBackgroundOpacity = 45,
+                widgetSortMode = WidgetSortHelper.MODE_ALPHABETICAL,
+                quickCaptureNotificationEnabled = true
+            ),
+            recurringItems = listOf(
+                RecurringItemEntity(
+                    id = 9L,
+                    name = "حليب",
+                    normalizedName = CurrencyFormatter.normalizeArabicName("حليب"),
+                    note = "لتر",
+                    vendorId = vendor.id,
+                    recurrenceRule = RecurrenceHelper.RULE_DAILY,
+                    nextDueAt = 999999L
+                )
+            )
+        )
+        val json = BackupManager.encodeToJson(backupPayload)
+        val decoded = BackupManager.decodeFromJson(json).getOrThrow()
+        assertEquals(AppThemeCatalog.PALETTE_KARUI_AMBER, decoded.appSettings.colorPalette)
+        assertEquals(45, decoded.appSettings.widgetBackgroundOpacity)
+        assertEquals(WidgetSortHelper.MODE_ALPHABETICAL, decoded.appSettings.widgetSortMode)
+        assertTrue(decoded.appSettings.quickCaptureNotificationEnabled)
+        assertEquals(1, decoded.recurringItems.size)
+        assertEquals("حليب", decoded.recurringItems.first().name)
     }
 }

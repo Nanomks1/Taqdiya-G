@@ -84,6 +84,7 @@ import az.pdr.taqdiya2.ui.theme.heroPrimaryContentColor
 import az.pdr.taqdiya2.ui.theme.heroPrimaryDarkBorder
 import az.pdr.taqdiya2.ui.viewmodel.UndoAction
 import az.pdr.taqdiya2.util.CurrencyFormatter
+import az.pdr.taqdiya2.util.RecurrenceHelper
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -1060,6 +1061,75 @@ fun QuickAddPadSheet(
                                                 heroPrimaryContentColor()
                                             } else {
                                                 MaterialTheme.colorScheme.onSurface
+                                            },
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        val (cleanTypedName, activeInputRule) = RecurrenceHelper.parseRecurrenceInput(itemNameInput)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "تكرار:",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Bold
+                            )
+                            listOf(
+                                RecurrenceHelper.RULE_DAILY,
+                                RecurrenceHelper.RULE_EVERY_3_DAYS,
+                                RecurrenceHelper.RULE_WEEKLY,
+                                RecurrenceHelper.RULE_MONTHLY
+                            ).forEach { rule ->
+                                val code = RecurrenceHelper.shortCode(rule)
+                                val isRuleSelected = activeInputRule == rule
+                                Surface(
+                                    modifier = Modifier
+                                        .heightIn(min = 28.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            val nextName = if (isRuleSelected) {
+                                                cleanTypedName
+                                            } else {
+                                                if (cleanTypedName.isEmpty()) code else "$cleanTypedName $code"
+                                            }
+                                            onItemNameChanged(nextName)
+                                        }
+                                        .testTag("quick_add_recurrence_${rule.lowercase()}"),
+                                    color = if (isRuleSelected) {
+                                        MaterialTheme.colorScheme.secondaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                    },
+                                    border = if (isRuleSelected) {
+                                        BorderStroke(1.dp, MaterialTheme.colorScheme.secondary)
+                                    } else {
+                                        ambientCardBorder()
+                                    },
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "${RecurrenceHelper.labelArabic(rule)} $code",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isRuleSelected) {
+                                                MaterialTheme.colorScheme.onSecondaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
                                             },
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,

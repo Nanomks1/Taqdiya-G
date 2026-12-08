@@ -103,14 +103,18 @@ fun SettingsAppearanceSectionContent(
         color = MaterialTheme.colorScheme.primary,
         fontWeight = FontWeight.Bold
     )
-    val normalizedPalette = if (settings.colorPalette == "VIBRANT_COBALT") "VIBRANT_COBALT" else "TERRACOTTA"
+    val normalizedPalette = az.pdr.taqdiya2.util.AppThemeCatalog.normalizePalette(settings.colorPalette)
     val palettes = listOf(
-        Triple("TERRACOTTA", "زمرد وعنبر", Color(0xFF0A6847) to Color(0xFFB45309)),
-        Triple("VIBRANT_COBALT", "ياقوتي ومرجاني", Color(0xFF1E40AF) to Color(0xFFC2410C))
+        Triple(az.pdr.taqdiya2.util.AppThemeCatalog.PALETTE_TERRACOTTA, "زمرد وعنبر", Color(0xFF0A6847) to Color(0xFFB45309)),
+        Triple(az.pdr.taqdiya2.util.AppThemeCatalog.PALETTE_VIBRANT_COBALT, "ياقوتي ومرجاني", Color(0xFF1E40AF) to Color(0xFFC2410C)),
+        Triple(az.pdr.taqdiya2.util.AppThemeCatalog.PALETTE_KARUI_AMBER, "كاروي الأصفر", Color(0xFF1E1E1E) to Color(0xFFE0A82E)),
+        Triple(az.pdr.taqdiya2.util.AppThemeCatalog.PALETTE_KARUI_OLED, "أسود ليلي", Color(0xFF000000) to Color(0xFFF4F4F5))
     )
-    Row(
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        maxItemsInEachRow = 2
     ) {
         palettes.forEach { (paletteKey, label, swatchPair) ->
             val isSelected = normalizedPalette == paletteKey

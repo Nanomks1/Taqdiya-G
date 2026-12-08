@@ -13,11 +13,14 @@ import az.pdr.taqdiya2.data.local.VendorEntity
 import az.pdr.taqdiya2.data.local.VendorPaymentEntity
 import az.pdr.taqdiya2.data.repository.BatchImportEntry
 import az.pdr.taqdiya2.data.repository.TaqdiyaRepository
+import az.pdr.taqdiya2.util.AppThemeCatalog
 import az.pdr.taqdiya2.util.CurrencyFormatter
 import az.pdr.taqdiya2.util.ParsedWhatsAppCandidate
 import az.pdr.taqdiya2.util.PendingCostEstimator
 import az.pdr.taqdiya2.util.PendingRoundEstimate
 import az.pdr.taqdiya2.util.PinSecurityUtil
+import az.pdr.taqdiya2.util.RecurrenceHelper
+import az.pdr.taqdiya2.util.WidgetSortHelper
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -744,17 +747,20 @@ class HomePrepViewModel(
     fun addItemFromInput() {
         val state = uiState.value
         val roundId = state.activeRound?.id ?: return
-        val name = state.itemNameInput.trim()
-        if (name.isEmpty()) return
+        val rawName = state.itemNameInput.trim()
+        if (rawName.isEmpty()) return
+        val (parsedName, parsedRule) = RecurrenceHelper.parseRecurrenceInput(rawName)
+        val finalName = parsedName.ifEmpty { rawName }
         val cleanNote = state.itemNoteInput.trim()
         val vendorId = state.selectedVendorIdForInput ?: state.vendors.firstOrNull()?.id ?: return
 
         viewModelScope.launch {
             val result = repository.addOrMergeShoppingItemAndLearn(
                 roundId = roundId,
-                name = name,
+                name = finalName,
                 note = cleanNote,
-                vendorId = vendorId
+                vendorId = vendorId,
+                recurrenceRule = parsedRule
             )
             // If user already entered a note (e.g. "علبة" for "جافيل"), do not leave the item stuck in the 1-tap unit bar
             draftState.value = draftState.value.copy(
@@ -765,7 +771,9 @@ class HomePrepViewModel(
                 lastTouchedItemId = if (cleanNote.isNotEmpty()) null else result.item.id,
                 selectedMarketVendorId = vendorId
             )
-            if (result.wasMergedWithExisting && result.previousSnapshot != null) {
+            if (parsedRule.isNotBlank()) {
+                _statusMessages.tryEmit("تمت إضافة «$finalName» مع تكرار ${RecurrenceHelper.labelArabic(parsedRule)}")
+            } else if (result.wasMergedWithExisting && result.previousSnapshot != null) {
                 val prev = result.previousSnapshot
                 val changed = prev.note != result.item.note || prev.vendorId != result.item.vendorId
                 if (changed) {
@@ -996,18 +1004,50 @@ class HomePrepViewModel(
         }
     }
 
-    fun updateShoppingItem(item: ShoppingItemEntity, newName: String, newNote: String, newVendorId: Long) {
+    fun togglePinShoppingItem(item: ShoppingItemEntity) {
+        val nextPinned = !item.isPinned
+        viewModelScope.launch {
+            repository.setItemPinned(item, nextPinned)
+            _statusMessages.tryEmit(
+                if (nextPinned) "تم تثبيت «${item.name}» في الأعلى"
+                else "تم إلغاء تثبيت «${item.name}»"
+            )
+        }
+    }
+
+    fun updateShoppingItem(
+        item: ShoppingItemEntity,
+        newName: String,
+        newNote: String,
+        newVendorId: Long,
+        newIsPinned: Boolean = item.isPinned,
+        newRecurrenceRule: String = item.recurrenceRule
+    ) {
         val cleanName = newName.trim()
         if (cleanName.isEmpty()) return
+        val normalizedRule = RecurrenceHelper.normalizeRule(newRecurrenceRule)
         val previousSnapshot = item.copy()
         viewModelScope.launch {
             repository.updateShoppingItem(
                 item.copy(
                     name = cleanName,
                     note = newNote.trim(),
-                    vendorId = newVendorId
+                    vendorId = newVendorId,
+                    isPinned = newIsPinned,
+                    recurrenceRule = normalizedRule
                 )
             )
+            if (normalizedRule.isNotBlank()) {
+                repository.upsertRecurringTemplate(
+                    name = cleanName,
+                    note = newNote.trim(),
+                    vendorId = newVendorId,
+                    recurrenceRule = normalizedRule,
+                    isPinned = newIsPinned
+                )
+            } else if (item.recurrenceRule.isNotBlank()) {
+                repository.removeRecurringTemplateByName(item.name)
+            }
             draftState.value = draftState.value.copy(lastTouchedItemId = item.id)
             pushUndoAction(UndoAction.EditedShoppingItem(previousSnapshot, cleanName))
         }
@@ -1327,11 +1367,39 @@ class HomePrepViewModel(
     }
 
     fun updateColorPalette(colorPalette: String) {
-        val safePalette = if (colorPalette == "VIBRANT_COBALT") "VIBRANT_COBALT" else "TERRACOTTA"
+        val safePalette = AppThemeCatalog.normalizePalette(colorPalette)
         viewModelScope.launch {
-            repository.updateAppSettings { it.copy(colorPalette = safePalette) }
-            val paletteLabel = if (safePalette == "VIBRANT_COBALT") "ياقوتي ومرجاني" else "زمرد وعنبر"
+            repository.updateAppSettings { current ->
+                val resolvedThemeMode = if (AppThemeCatalog.isDarkFirstPalette(safePalette)) {
+                    "DARK"
+                } else {
+                    current.themeMode
+                }
+                current.copy(
+                    colorPalette = safePalette,
+                    themeMode = resolvedThemeMode
+                )
+            }
+            val paletteLabel = AppThemeCatalog.paletteTitleArabic(safePalette)
             _statusMessages.tryEmit("تم تفعيل نسق الألوان: $paletteLabel")
+        }
+    }
+
+    fun updateWidgetBackgroundOpacity(opacityPercent: Int) {
+        val safeOpacity = WidgetSortHelper.normalizeOpacity(opacityPercent)
+        viewModelScope.launch {
+            repository.updateAppSettings { it.copy(widgetBackgroundOpacity = safeOpacity) }
+            _statusMessages.tryEmit("تم ضبط شفافية خلفية الويدجت على $safeOpacity%")
+        }
+    }
+
+    fun setQuickCaptureNotificationEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.updateAppSettings { it.copy(quickCaptureNotificationEnabled = enabled) }
+            _statusMessages.tryEmit(
+                if (enabled) "تم تفعيل اختصار الإضافة السريعة في شريط الإشعارات"
+                else "تم إيقاف اختصار الإضافة السريعة في شريط الإشعارات"
+            )
         }
     }
 

@@ -68,10 +68,10 @@ interface TaqdiyaDao {
     suspend fun deleteRoundById(roundId: Long)
 
     // --- Shopping Items ---
-    @Query("SELECT * FROM shopping_items WHERE roundId = :roundId AND isDeleted = 0 ORDER BY isPurchased ASC, createdAt DESC")
+    @Query("SELECT * FROM shopping_items WHERE roundId = :roundId AND isDeleted = 0 ORDER BY isPurchased ASC, isPinned DESC, createdAt DESC")
     fun observeItemsForRound(roundId: Long): Flow<List<ShoppingItemEntity>>
 
-    @Query("SELECT * FROM shopping_items WHERE isDeleted = 0 ORDER BY isPurchased ASC, createdAt DESC")
+    @Query("SELECT * FROM shopping_items WHERE isDeleted = 0 ORDER BY isPurchased ASC, isPinned DESC, createdAt DESC")
     fun observeAllActiveItems(): Flow<List<ShoppingItemEntity>>
 
     @Query("SELECT * FROM shopping_items WHERE roundId = :roundId AND isDeleted = 0 ORDER BY isPurchased DESC, createdAt ASC")
@@ -359,6 +359,37 @@ interface TaqdiyaDao {
     @Query("DELETE FROM price_history")
     suspend fun clearAllPriceHistory()
 
+    // --- Recurring Staples (الأغراض المتكررة تلقائياً) ---
+    @Query("SELECT * FROM recurring_items ORDER BY nextDueAt ASC, id DESC")
+    fun observeRecurringItems(): Flow<List<RecurringItemEntity>>
+
+    @Query("SELECT * FROM recurring_items ORDER BY nextDueAt ASC, id DESC")
+    suspend fun getRecurringItemsOnce(): List<RecurringItemEntity>
+
+    @Query("SELECT * FROM recurring_items WHERE normalizedName = :normalizedName LIMIT 1")
+    suspend fun getRecurringItemByNormalizedName(normalizedName: String): RecurringItemEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertRecurringItem(item: RecurringItemEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertRecurringItems(items: List<RecurringItemEntity>)
+
+    @Update
+    suspend fun updateRecurringItem(item: RecurringItemEntity)
+
+    @Query("DELETE FROM recurring_items WHERE id = :id")
+    suspend fun deleteRecurringItemById(id: Long)
+
+    @Query("DELETE FROM recurring_items WHERE normalizedName = :normalizedName")
+    suspend fun deleteRecurringItemByNormalizedName(normalizedName: String)
+
+    @Query("DELETE FROM recurring_items")
+    suspend fun clearAllRecurringItems()
+
+    @Query("SELECT * FROM recurring_items ORDER BY id ASC")
+    suspend fun getAllRecurringItemsForBackup(): List<RecurringItemEntity>
+
     @Transaction
     suspend fun restoreFullDatabaseBackup(
         vendors: List<VendorEntity>,
@@ -368,13 +399,15 @@ interface TaqdiyaDao {
         passingExpenses: List<PassingExpenseEntity>,
         dictionaryItems: List<DictionaryItemEntity>,
         priceHistory: List<PriceHistoryEntity>,
-        appSettings: AppSettingsEntity
+        appSettings: AppSettingsEntity,
+        recurringItems: List<RecurringItemEntity> = emptyList()
     ) {
         clearAllShoppingItems()
         clearAllVendorPayments()
         clearAllPassingExpenses()
         clearAllPriceHistory()
         clearAllDictionaryItems()
+        clearAllRecurringItems()
         clearAllRounds()
         clearAllVendors()
 
@@ -385,6 +418,7 @@ interface TaqdiyaDao {
         if (passingExpenses.isNotEmpty()) insertPassingExpenses(passingExpenses)
         if (dictionaryItems.isNotEmpty()) insertDictionaryItemsReplace(dictionaryItems)
         if (priceHistory.isNotEmpty()) insertPriceHistoryList(priceHistory)
+        if (recurringItems.isNotEmpty()) insertRecurringItems(recurringItems)
         upsertAppSettings(appSettings.copy(id = 1))
     }
 }

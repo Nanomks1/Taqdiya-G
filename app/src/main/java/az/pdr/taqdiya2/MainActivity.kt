@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -30,7 +31,6 @@ import androidx.compose.material.icons.outlined.FactCheck
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Scale
 import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -92,6 +92,8 @@ import az.pdr.taqdiya2.ui.screens.PocketAuditScreen
 import az.pdr.taqdiya2.ui.theme.LocalReduceMotion
 import az.pdr.taqdiya2.ui.theme.TaqdiyaTheme
 import az.pdr.taqdiya2.ui.viewmodel.HomePrepViewModel
+import az.pdr.taqdiya2.quickcapture.QuickCaptureNotificationHelper
+import az.pdr.taqdiya2.util.AppThemeCatalog
 import az.pdr.taqdiya2.util.CurrencyFormatter
 import android.content.Intent
 import az.pdr.taqdiya2.widget.WidgetContracts
@@ -126,8 +128,9 @@ class MainActivity : ComponentActivity() {
         val cachedPrivacyMask = bootPrefs.getBoolean("privacyMaskAmounts", false)
         val cachedPrivacyPocketOnly = bootPrefs.getBoolean("privacyMaskPocketOnly", false)
 
-        val rawCachedPalette = bootPrefs.getString("colorPalette", "TERRACOTTA") ?: "TERRACOTTA"
-        val cachedColorPalette = if (rawCachedPalette == "VIBRANT_COBALT") "VIBRANT_COBALT" else "TERRACOTTA"
+        val rawCachedPalette = bootPrefs.getString("colorPalette", AppThemeCatalog.PALETTE_TERRACOTTA)
+            ?: AppThemeCatalog.PALETTE_TERRACOTTA
+        val cachedColorPalette = AppThemeCatalog.normalizePalette(rawCachedPalette)
         val rawCachedAnim = bootPrefs.getString("animationMode", "LIGHT") ?: "LIGHT"
         val cachedAnimationMode = if (rawCachedAnim == "OFF") "OFF" else "LIGHT"
         val rawCachedFontKey = bootPrefs.getString("fontFamilyKey", "IBM_PLEX") ?: "IBM_PLEX"
@@ -379,10 +382,21 @@ fun TaqdiyaApp(
         uiState.appSettings.privacyMaskAmounts,
         uiState.appSettings.privacyMaskPocketOnly,
         uiState.appSettings.themeMode,
-        uiState.appSettings.colorPalette
+        uiState.appSettings.colorPalette,
+        uiState.appSettings.widgetBackgroundOpacity,
+        uiState.appSettings.widgetSortMode
     ) {
         if (!uiState.isLoading) {
             WidgetContracts.requestAllWidgetsUpdate(context)
+        }
+    }
+
+    LaunchedEffect(uiState.isLoading, uiState.appSettings.quickCaptureNotificationEnabled) {
+        if (!uiState.isLoading) {
+            QuickCaptureNotificationHelper.syncNotification(
+                context = context,
+                enabled = uiState.appSettings.quickCaptureNotificationEnabled
+            )
         }
     }
 
@@ -466,6 +480,9 @@ fun TaqdiyaApp(
     val activeMissingItems = remember(uiState.shoppingItems) {
         uiState.shoppingItems.filter { !it.isDeleted && !it.isPurchased }
     }
+    val activePurchasedItemsCount = remember(uiState.shoppingItems) {
+        uiState.shoppingItems.count { !it.isDeleted && it.isPurchased }
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -475,6 +492,7 @@ fun TaqdiyaApp(
                 initialPocketDirhams = uiState.initialPocketDirhams,
                 totalActualSpentDirhams = uiState.totalActualSpentDirhams,
                 totalMissingItemsCount = activeMissingItems.size,
+                purchasedItemsCount = activePurchasedItemsCount,
                 privacyMaskAmounts = uiState.appSettings.privacyMaskAmounts,
                 showRial = uiState.appSettings.showRial,
                 onTogglePrivacyMask = viewModel::togglePrivacyMask,
@@ -547,7 +565,7 @@ fun TaqdiyaApp(
                                         },
                                         shape = RoundedCornerShape(50),
                                         modifier = Modifier
-                                            .width(48.dp)
+                                            .widthIn(min = 48.dp)
                                             .height(26.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
@@ -556,25 +574,24 @@ fun TaqdiyaApp(
                                             } else {
                                                 MaterialTheme.colorScheme.onSurfaceVariant
                                             }
-                                            if (index == 1) {
-                                                BadgedBox(
-                                                    badge = {
-                                                        if (activeMissingItems.isNotEmpty()) {
-                                                            Badge(
-                                                                containerColor = MaterialTheme.colorScheme.secondary,
-                                                                contentColor = MaterialTheme.colorScheme.onSecondary
-                                                            ) {
-                                                                Text(activeMissingItems.size.toString())
-                                                            }
-                                                        }
-                                                    }
+                                            if (index == 1 && activeMissingItems.isNotEmpty()) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 8.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                                 ) {
                                                     Icon(
                                                         imageVector = if (isSelected) icons.first else icons.second,
                                                         contentDescription = label,
                                                         tint = iconTint,
-                                                        modifier = Modifier.size(20.dp)
+                                                        modifier = Modifier.size(19.dp)
                                                     )
+                                                    Badge(
+                                                        containerColor = MaterialTheme.colorScheme.secondary,
+                                                        contentColor = MaterialTheme.colorScheme.onSecondary
+                                                    ) {
+                                                        Text(activeMissingItems.size.toString())
+                                                    }
                                                 }
                                             } else {
                                                 Icon(
@@ -935,6 +952,7 @@ fun TaqdiyaApp(
                 onToggleShowRial = viewModel::toggleShowRial,
                 onUpdateFrequentChipsLimit = viewModel::updateFrequentChipsLimit,
                 onToggleShowPreDepartureEstimateStrip = viewModel::toggleShowPreDepartureEstimateStrip,
+                onSetQuickCaptureNotificationEnabled = viewModel::setQuickCaptureNotificationEnabled,
                 onUpdateStartupTabMode = viewModel::updateStartupTabMode,
                 onUpdateDefaultRoundTitle = viewModel::updateDefaultRoundTitle,
                 onToggleAutoDateRoundTitle = viewModel::toggleAutoDateRoundTitle,
@@ -987,6 +1005,7 @@ fun TaqdiyaApp(
             onExportBackupJson = viewModel::exportBackupJson,
             onImportBackupJson = viewModel::importBackupJson,
             onNotifyMessage = viewModel::notifyStatusMessage,
+            onUpdateWidgetBackgroundOpacity = viewModel::updateWidgetBackgroundOpacity,
             onDismiss = { closeSubDialogAndRestoreParent { showBackupRestoreDialog = false } }
         )
     }
@@ -1000,8 +1019,15 @@ fun TaqdiyaApp(
             onAddCustomUnit = viewModel::addCustomUnitForItem,
             onRemoveCustomUnit = viewModel::removeCustomUnitForItem,
             onDismiss = { editingShoppingItem = null },
-            onSave = { newName, newNote, newVendorId ->
-                viewModel.updateShoppingItem(itemToEdit, newName, newNote, newVendorId)
+            onSave = { newName, newNote, newVendorId, newIsPinned, newRecurrenceRule ->
+                viewModel.updateShoppingItem(
+                    itemToEdit,
+                    newName,
+                    newNote,
+                    newVendorId,
+                    newIsPinned,
+                    newRecurrenceRule
+                )
             }
         )
     }

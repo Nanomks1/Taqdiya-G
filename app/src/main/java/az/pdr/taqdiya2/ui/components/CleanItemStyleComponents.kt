@@ -19,7 +19,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
+import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -318,22 +320,24 @@ fun CompactPrepItemRow(
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isPinned: Boolean = false,
+    recurrenceRule: String = "",
     editContentDescription: String = "تعديل الغرض",
     deleteContentDescription: String = "إزالة من القائمة",
     editTestTag: String? = null,
     deleteTestTag: String? = null
 ) {
     val isDark = LocalIsDarkTheme.current
-    val mutedIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f)
+    val mutedIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f)
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 42.dp),
+            .heightIn(min = 44.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Right (RTL start): Ring + Item Name + Soft Note Pill
+        // Right (RTL start): Ring + Pin indicator + Item Name + Repeat icon + Soft Note Pill
         Row(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically
@@ -348,6 +352,15 @@ fun CompactPrepItemRow(
                     )
             )
             Spacer(modifier = Modifier.width(8.dp))
+            if (isPinned) {
+                Icon(
+                    imageVector = Icons.Outlined.PushPin,
+                    contentDescription = "مثبت بالأعلى",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(13.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+            }
             Text(
                 text = itemName,
                 style = MaterialTheme.typography.titleSmall,
@@ -357,11 +370,20 @@ fun CompactPrepItemRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false)
             )
+            if (recurrenceRule.isNotBlank()) {
+                Spacer(modifier = Modifier.width(4.dp))
+                Icon(
+                    imageVector = Icons.Outlined.Repeat,
+                    contentDescription = "غرض متكرر تلقائياً",
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.size(13.dp)
+                )
+            }
             if (itemNote.isNotBlank()) {
                 Spacer(modifier = Modifier.width(6.dp))
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(
-                        alpha = if (isDark) 0.55f else 0.72f
+                        alpha = if (isDark) 0.48f else 0.64f
                     ),
                     shape = RoundedCornerShape(7.dp)
                 ) {
@@ -369,7 +391,7 @@ fun CompactPrepItemRow(
                         text = itemNote,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
@@ -385,33 +407,33 @@ fun CompactPrepItemRow(
         // Left (RTL end): Compact Edit & Delete Icon Buttons with 4.dp safe clearance
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             IconButton(
                 onClick = onEditClick,
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(34.dp)
                     .then(if (editTestTag != null) Modifier.testTag(editTestTag) else Modifier)
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Edit,
                     contentDescription = editContentDescription,
                     tint = mutedIconColor,
-                    modifier = Modifier.size(17.dp)
+                    modifier = Modifier.size(16.dp)
                 )
             }
 
             IconButton(
                 onClick = onDeleteClick,
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(34.dp)
                     .then(if (deleteTestTag != null) Modifier.testTag(deleteTestTag) else Modifier)
             ) {
                 Icon(
                     imageVector = Icons.Outlined.RemoveCircleOutline,
                     contentDescription = deleteContentDescription,
                     tint = mutedIconColor,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(16.dp)
                 )
             }
         }

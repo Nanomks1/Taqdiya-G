@@ -16,9 +16,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PassingExpenseEntity::class,
         DictionaryItemEntity::class,
         PriceHistoryEntity::class,
-        AppSettingsEntity::class
+        AppSettingsEntity::class,
+        RecurringItemEntity::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -119,6 +120,33 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE shopping_items ADD COLUMN isPinned INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE shopping_items ADD COLUMN recurrenceRule TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN widgetBackgroundOpacity INTEGER NOT NULL DEFAULT 100")
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN widgetSortMode TEXT NOT NULL DEFAULT 'PINNED_RECENT'")
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN quickCaptureNotificationEnabled INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `recurring_items` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `normalizedName` TEXT NOT NULL,
+                        `note` TEXT NOT NULL,
+                        `vendorId` INTEGER NOT NULL,
+                        `recurrenceRule` TEXT NOT NULL,
+                        `isPinned` INTEGER NOT NULL,
+                        `isEnabled` INTEGER NOT NULL,
+                        `lastTriggeredAt` INTEGER NOT NULL,
+                        `nextDueAt` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_recurring_items_normalizedName` ON `recurring_items` (`normalizedName`)")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -136,7 +164,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_7_8,
                         MIGRATION_8_9,
                         MIGRATION_9_10,
-                        MIGRATION_10_11
+                        MIGRATION_10_11,
+                        MIGRATION_11_12
                     )
                     .build()
                 INSTANCE = instance

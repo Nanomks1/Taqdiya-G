@@ -68,7 +68,7 @@ fun AppSettingsSheet(
             "SYSTEM" -> "تلقائي"
             else -> "نهاري"
         }
-        val paletteText = if (settings.colorPalette == "VIBRANT_COBALT") "ياقوتي" else "زمرد"
+        val paletteText = az.pdr.taqdiya2.util.AppThemeCatalog.paletteTitleArabic(settings.colorPalette)
         val scalePct = resolveUiScalePercent(settings.uiScaleMode)
         val fontText = when (settings.fontFamilyKey) {
             "VAZIRMATN" -> "وزير"

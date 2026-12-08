@@ -81,6 +81,13 @@ class TaqdiyaVendorBalanceWidgetProvider : AppWidgetProvider() {
                 themeMode = snapshot.settings.themeMode,
                 colorPalette = snapshot.settings.colorPalette
             )
+            val bgBitmap = WidgetThemeHelper.createRoundedBackgroundBitmap(
+                widthPx = 600,
+                heightPx = 340,
+                fillColor = palette.rootBgFillColor,
+                strokeColor = palette.rootBgStrokeColor,
+                opacityPercent = snapshot.settings.widgetBackgroundOpacity
+            )
 
             val netBalance = snapshot.netVendorBalanceDirhams
             val (summaryText, summaryColor) = when {
@@ -123,7 +130,7 @@ class TaqdiyaVendorBalanceWidgetProvider : AppWidgetProvider() {
             for (widgetId in appWidgetIds) {
                 val views = RemoteViews(context.packageName, R.layout.widget_taqdiya_vendor_balances)
 
-                views.setInt(R.id.vendor_widget_root, "setBackgroundResource", palette.rootBackgroundRes)
+                views.setImageViewBitmap(R.id.vendor_widget_bg_image, bgBitmap)
                 views.setInt(R.id.vendor_widget_refresh_btn, "setBackgroundResource", palette.subtleButtonBackgroundRes)
                 views.setInt(R.id.vendor_widget_refresh_icon, "setColorFilter", palette.titleColor)
 

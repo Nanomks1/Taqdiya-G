@@ -4,15 +4,18 @@ import az.pdr.taqdiya2.data.local.AppSettingsEntity
 import az.pdr.taqdiya2.data.local.DictionaryItemEntity
 import az.pdr.taqdiya2.data.local.PassingExpenseEntity
 import az.pdr.taqdiya2.data.local.PriceHistoryEntity
+import az.pdr.taqdiya2.data.local.RecurringItemEntity
 import az.pdr.taqdiya2.data.local.ShoppingItemEntity
 import az.pdr.taqdiya2.data.local.ShoppingRoundEntity
 import az.pdr.taqdiya2.data.local.TaqdiyaDao
 import az.pdr.taqdiya2.data.local.VendorEntity
 import az.pdr.taqdiya2.data.local.VendorPaymentEntity
+import az.pdr.taqdiya2.util.AppThemeCatalog
 import az.pdr.taqdiya2.util.BackupManager
 import az.pdr.taqdiya2.util.CurrencyFormatter
 import az.pdr.taqdiya2.util.FullBackupPayload
 import az.pdr.taqdiya2.util.PinSecurityUtil
+import az.pdr.taqdiya2.util.RecurrenceHelper
 import kotlinx.coroutines.flow.Flow
 
 data class AddOrMergeItemResult(
@@ -51,6 +54,7 @@ class TaqdiyaRepository(
     val deletedShoppingItems: Flow<List<ShoppingItemEntity>> = dao.observeDeletedShoppingItems()
     val deletedPassingExpenses: Flow<List<PassingExpenseEntity>> = dao.observeDeletedPassingExpenses()
     val deletedVendors: Flow<List<VendorEntity>> = dao.observeDeletedVendors()
+    val recurringItems: Flow<List<RecurringItemEntity>> = dao.observeRecurringItems()
 
     private data class SeedDictEntry(
         val name: String,
@@ -69,7 +73,7 @@ class TaqdiyaRepository(
         } else {
             val normalizedPin = PinSecurityUtil.normalizeForStorage(existingSettings.pinCode)
             val normalizedFont = if (existingSettings.fontFamilyKey == "CUSTOM") "IBM_PLEX" else existingSettings.fontFamilyKey
-            val normalizedPalette = if (existingSettings.colorPalette == "VIBRANT_COBALT") "VIBRANT_COBALT" else "TERRACOTTA"
+            val normalizedPalette = AppThemeCatalog.normalizePalette(existingSettings.colorPalette)
             val normalizedAnim = if (existingSettings.animationMode == "OFF") "OFF" else "LIGHT"
             if (
                 normalizedPin != existingSettings.pinCode ||
@@ -470,6 +474,7 @@ class TaqdiyaRepository(
                 }
             }
         }
+        processDueRecurringItems()
         triggerSilentAutoBackup()
     }
 
@@ -490,16 +495,20 @@ class TaqdiyaRepository(
         roundId: Long,
         name: String,
         note: String,
-        vendorId: Long
+        vendorId: Long,
+        isPinned: Boolean = false,
+        recurrenceRule: String = ""
     ): ShoppingItemEntity {
-        return addOrMergeShoppingItemAndLearn(roundId, name, note, vendorId).item
+        return addOrMergeShoppingItemAndLearn(roundId, name, note, vendorId, isPinned, recurrenceRule).item
     }
 
     suspend fun addOrMergeShoppingItemAndLearn(
         roundId: Long,
         name: String,
         note: String,
-        vendorId: Long
+        vendorId: Long,
+        isPinned: Boolean = false,
+        recurrenceRule: String = ""
     ): AddOrMergeItemResult {
         val cleanName = name.trim()
         val cleanNote = note.trim()
@@ -561,9 +570,12 @@ class TaqdiyaRepository(
                 "WEIGHT" -> mergedIntent.explicitWeightKg ?: existingUnpurchased.quantity.takeIf { it > 0.0 } ?: 1.0
                 else -> 1.0
             }
+            val normalizedRule = RecurrenceHelper.normalizeRule(recurrenceRule).ifBlank { existingUnpurchased.recurrenceRule }
             val updatedExisting = existingUnpurchased.copy(
                 vendorId = vendorId,
                 note = effectiveNote,
+                isPinned = isPinned || existingUnpurchased.isPinned,
+                recurrenceRule = normalizedRule,
                 purchaseMode = mergedIntent.inferredMode,
                 quantity = mergedQty,
                 unitPriceDirhams = mergedIntent.explicitMoneyDirhams
@@ -574,6 +586,15 @@ class TaqdiyaRepository(
                     }
             )
             dao.updateShoppingItem(updatedExisting)
+            if (normalizedRule.isNotBlank()) {
+                upsertRecurringTemplate(
+                    name = cleanName,
+                    note = effectiveNote,
+                    vendorId = vendorId,
+                    recurrenceRule = normalizedRule,
+                    isPinned = updatedExisting.isPinned
+                )
+            }
             triggerSilentAutoBackup()
             return AddOrMergeItemResult(
                 item = updatedExisting,
@@ -582,6 +603,7 @@ class TaqdiyaRepository(
             )
         }
 
+        val normalizedRule = RecurrenceHelper.normalizeRule(recurrenceRule)
         val item = ShoppingItemEntity(
             roundId = roundId,
             vendorId = vendorId,
@@ -589,9 +611,20 @@ class TaqdiyaRepository(
             note = cleanNote,
             purchaseMode = noteIntent.inferredMode,
             quantity = initialQty,
-            unitPriceDirhams = noteIntent.explicitMoneyDirhams ?: existingDict?.lastPriceDirhams ?: 0.0
+            unitPriceDirhams = noteIntent.explicitMoneyDirhams ?: existingDict?.lastPriceDirhams ?: 0.0,
+            isPinned = isPinned,
+            recurrenceRule = normalizedRule
         )
         val newId = dao.insertShoppingItem(item)
+        if (normalizedRule.isNotBlank()) {
+            upsertRecurringTemplate(
+                name = cleanName,
+                note = cleanNote,
+                vendorId = vendorId,
+                recurrenceRule = normalizedRule,
+                isPinned = isPinned
+            )
+        }
         triggerSilentAutoBackup()
         return AddOrMergeItemResult(
             item = item.copy(id = newId),
@@ -899,6 +932,132 @@ class TaqdiyaRepository(
         dao.restoreShoppingItem(itemId)
     }
 
+    suspend fun setItemPinned(item: ShoppingItemEntity, pinned: Boolean) {
+        val updated = item.copy(isPinned = pinned)
+        dao.updateShoppingItem(updated)
+        val normalized = CurrencyFormatter.normalizeArabicName(item.name)
+        val existingRecurring = dao.getRecurringItemByNormalizedName(normalized)
+        if (existingRecurring != null && existingRecurring.isPinned != pinned) {
+            dao.updateRecurringItem(existingRecurring.copy(isPinned = pinned))
+        }
+        triggerSilentAutoBackup()
+    }
+
+    suspend fun upsertRecurringTemplate(
+        name: String,
+        note: String,
+        vendorId: Long,
+        recurrenceRule: String,
+        isPinned: Boolean,
+        nowMillis: Long = System.currentTimeMillis()
+    ) {
+        val cleanName = name.trim()
+        val rule = RecurrenceHelper.normalizeRule(recurrenceRule)
+        if (cleanName.isEmpty() || rule.isBlank()) return
+        val normalized = CurrencyFormatter.normalizeArabicName(cleanName)
+        val nextDue = RecurrenceHelper.computeNextDueAt(nowMillis, rule)
+        val existing = dao.getRecurringItemByNormalizedName(normalized)
+        if (existing != null) {
+            dao.updateRecurringItem(
+                existing.copy(
+                    name = cleanName,
+                    note = note.trim(),
+                    vendorId = vendorId,
+                    recurrenceRule = rule,
+                    isPinned = isPinned,
+                    isEnabled = true,
+                    lastTriggeredAt = nowMillis,
+                    nextDueAt = nextDue
+                )
+            )
+        } else {
+            dao.insertRecurringItem(
+                RecurringItemEntity(
+                    name = cleanName,
+                    normalizedName = normalized,
+                    note = note.trim(),
+                    vendorId = vendorId,
+                    recurrenceRule = rule,
+                    isPinned = isPinned,
+                    isEnabled = true,
+                    lastTriggeredAt = nowMillis,
+                    nextDueAt = nextDue
+                )
+            )
+        }
+    }
+
+    suspend fun removeRecurringTemplateByName(name: String) {
+        val normalized = CurrencyFormatter.normalizeArabicName(name.trim())
+        if (normalized.isNotEmpty()) {
+            dao.deleteRecurringItemByNormalizedName(normalized)
+        }
+    }
+
+    suspend fun deleteRecurringTemplate(id: Long) {
+        dao.deleteRecurringItemById(id)
+    }
+
+    suspend fun processDueRecurringItems(nowMillis: Long = System.currentTimeMillis()): Int {
+        val templates = dao.getRecurringItemsOnce().filter {
+            it.isEnabled && RecurrenceHelper.normalizeRule(it.recurrenceRule).isNotBlank() && it.nextDueAt <= nowMillis
+        }
+        if (templates.isEmpty()) return 0
+
+        val activeRound = dao.getActiveRoundOnce() ?: return 0
+        val activeVendors = dao.getActiveVendorsOnce()
+        val fallbackVendorId = activeVendors.firstOrNull()?.id ?: return 0
+        val activeVendorIds = activeVendors.map { it.id }.toSet()
+
+        val existingUnpurchasedByNorm = dao.getItemsForRoundOnce(activeRound.id)
+            .filter { !it.isDeleted && !it.isPurchased }
+            .associateBy { CurrencyFormatter.normalizeArabicName(it.name) }
+            .toMutableMap()
+
+        var insertedCount = 0
+        for (template in templates) {
+            val rule = RecurrenceHelper.normalizeRule(template.recurrenceRule)
+            val resolvedVendorId = if (template.vendorId in activeVendorIds) template.vendorId else fallbackVendorId
+            if (!existingUnpurchasedByNorm.containsKey(template.normalizedName)) {
+                val dict = dao.getDictionaryItemByNormalizedName(template.normalizedName)
+                val intent = CurrencyFormatter.parseShoppingNoteIntent(
+                    itemName = template.name,
+                    note = template.note,
+                    fallbackPurchaseMode = "WEIGHT"
+                )
+                val qty = when (intent.inferredMode) {
+                    "COUNT" -> (intent.explicitCount ?: 1).toDouble()
+                    "WEIGHT" -> intent.explicitWeightKg ?: 1.0
+                    else -> 1.0
+                }
+                val newItem = ShoppingItemEntity(
+                    roundId = activeRound.id,
+                    vendorId = resolvedVendorId,
+                    name = template.name,
+                    note = template.note,
+                    purchaseMode = intent.inferredMode,
+                    quantity = qty,
+                    unitPriceDirhams = intent.explicitMoneyDirhams ?: dict?.lastPriceDirhams ?: 0.0,
+                    createdAt = nowMillis,
+                    isPinned = template.isPinned,
+                    recurrenceRule = rule
+                )
+                val newId = dao.insertShoppingItem(newItem)
+                existingUnpurchasedByNorm[template.normalizedName] = newItem.copy(id = newId)
+                insertedCount++
+            }
+            val nextDue = RecurrenceHelper.computeNextDueAt(nowMillis, rule)
+            dao.updateRecurringItem(
+                template.copy(
+                    vendorId = resolvedVendorId,
+                    lastTriggeredAt = nowMillis,
+                    nextDueAt = nextDue
+                )
+            )
+        }
+        return insertedCount
+    }
+
     // --- Vendor Payment & Pending Change (تأكيد الدفع للبائع والصرف العالق) ---
     suspend fun confirmVendorPayment(
         roundId: Long,
@@ -1020,6 +1179,7 @@ class TaqdiyaRepository(
             }
             dao.insertShoppingItems(rolledOverItems)
         }
+        processDueRecurringItems(now)
         triggerSilentAutoBackup()
         return nextRound.copy(id = newRoundId)
     }
@@ -1371,7 +1531,8 @@ class TaqdiyaRepository(
             passingExpenses = dao.getAllPassingExpensesForBackup(),
             dictionaryItems = dao.getAllDictionaryItemsForBackup(),
             priceHistory = dao.getAllPriceHistoryForBackup(),
-            appSettings = getAppSettingsOnce()
+            appSettings = getAppSettingsOnce(),
+            recurringItems = dao.getAllRecurringItemsForBackup()
         )
         return BackupManager.encodeToJson(payload)
     }
@@ -1387,7 +1548,8 @@ class TaqdiyaRepository(
                 passingExpenses = payload.passingExpenses,
                 dictionaryItems = payload.dictionaryItems,
                 priceHistory = payload.priceHistory,
-                appSettings = payload.appSettings
+                appSettings = payload.appSettings,
+                recurringItems = payload.recurringItems
             )
             // Ensure an active round exists if backup didn't contain one
             ensureInitialized()

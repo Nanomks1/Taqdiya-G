@@ -25,9 +25,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -63,6 +66,7 @@ import az.pdr.taqdiya2.ui.theme.heroPrimaryContainerColor
 import az.pdr.taqdiya2.ui.theme.heroPrimaryContentColor
 import az.pdr.taqdiya2.ui.theme.heroPrimaryDarkBorder
 import az.pdr.taqdiya2.util.CurrencyFormatter
+import az.pdr.taqdiya2.util.RecurrenceHelper
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -73,7 +77,7 @@ fun EditShoppingItemDialog(
     onAddCustomUnit: (String, Long, String, String?) -> Unit = { _, _, _, _ -> },
     onRemoveCustomUnit: (String, String) -> Unit = { _, _ -> },
     onDismiss: () -> Unit,
-    onSave: (String, String, Long) -> Unit
+    onSave: (String, String, Long, Boolean, String) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isDark = LocalIsDarkTheme.current
@@ -81,6 +85,8 @@ fun EditShoppingItemDialog(
     var nameInput by remember { mutableStateOf(item.name) }
     var noteInput by remember { mutableStateOf(item.note) }
     var selectedVendorId by remember { mutableStateOf(item.vendorId) }
+    var isPinned by remember { mutableStateOf(item.isPinned) }
+    var recurrenceRule by remember { mutableStateOf(RecurrenceHelper.normalizeRule(item.recurrenceRule)) }
     var showAddCustomUnitInput by remember { mutableStateOf(false) }
     var customUnitText by remember { mutableStateOf("") }
     var customUnitTargetTab by remember { mutableStateOf("COUNT") }
@@ -138,7 +144,7 @@ fun EditShoppingItemDialog(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 1. Clean Single-Line Header
+            // 1. Clean Single-Line Header with Pin Toggle
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -151,19 +157,72 @@ fun EditShoppingItemDialog(
                     fontWeight = FontWeight.Bold
                 )
 
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Close,
-                        contentDescription = "إغلاق",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Surface(
+                        modifier = Modifier
+                            .heightIn(min = 34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { isPinned = !isPinned }
+                            .testTag("edit_item_pin_toggle"),
+                        color = if (isPinned) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
+                        border = if (isPinned) {
+                            BorderStroke(1.2.dp, MaterialTheme.colorScheme.secondary)
+                        } else {
+                            ambientCardBorder()
+                        },
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                                contentDescription = "تثبيت بالأعلى",
+                                tint = if (isPinned) {
+                                    MaterialTheme.colorScheme.secondary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = if (isPinned) "مثبت بالأعلى" else "تثبيت بالأعلى",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isPinned) {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f))
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "إغلاق",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
 
@@ -597,6 +656,77 @@ fun EditShoppingItemDialog(
                 }
             }
 
+            HorizontalDivider(color = hairlineColor, thickness = 0.6.dp)
+
+            // 5.5 Auto Recurrence Schedule (الأغراض المتكررة تلقائياً)
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Repeat,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "التكرار التلقائي في القوائم القادمة",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    RecurrenceHelper.ALL_RULES.forEach { rule ->
+                        val isRuleSelected = recurrenceRule == rule
+                        val code = RecurrenceHelper.shortCode(rule)
+                        val label = if (code.isNotEmpty()) {
+                            "${RecurrenceHelper.labelArabic(rule)} ($code)"
+                        } else {
+                            RecurrenceHelper.labelArabic(rule)
+                        }
+                        Surface(
+                            modifier = Modifier
+                                .heightIn(min = 32.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .clickable { recurrenceRule = rule }
+                                .testTag("edit_item_recurrence_${rule.ifBlank { "none" }.lowercase()}"),
+                            color = if (isRuleSelected) {
+                                heroPrimaryContainerColor()
+                            } else {
+                                MaterialTheme.colorScheme.surface
+                            },
+                            border = if (isRuleSelected) heroPrimaryDarkBorder() else ambientCardBorder(),
+                            shape = RoundedCornerShape(9.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (isRuleSelected) {
+                                        heroPrimaryContentColor()
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // 6. Primary Save & Cancel Actions
             Row(
                 modifier = Modifier
@@ -609,7 +739,7 @@ fun EditShoppingItemDialog(
                     onClick = {
                         val clean = nameInput.trim()
                         if (clean.isNotEmpty()) {
-                            onSave(clean, noteInput.trim(), selectedVendorId)
+                            onSave(clean, noteInput.trim(), selectedVendorId, isPinned, recurrenceRule)
                             onDismiss()
                         }
                     },
