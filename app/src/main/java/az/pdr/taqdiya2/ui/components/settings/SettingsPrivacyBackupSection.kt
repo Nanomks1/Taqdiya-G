@@ -53,7 +53,10 @@ fun SettingsPrivacyBackupSectionContent(
     var showPinEditor by remember { mutableStateOf(false) }
     var draftPin by remember { mutableStateOf("") }
 
-    // 1. Privacy Eye + Scope
+    // 1. الخصوصية والقفل
+    SettingsSubGroupHeader(title = "الخصوصية والقفل", showTopDivider = false)
+
+    // Privacy Eye + Scope
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -471,7 +474,9 @@ fun SettingsPrivacyBackupSectionContent(
         }
     }
 
-    // 3. Backup & Restore + Home Screen Widget
+    // 2. النسخ الاحتياطي وودجت الشاشة
+    SettingsSubGroupHeader(title = "النسخ الاحتياطي وودجت الشاشة")
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()

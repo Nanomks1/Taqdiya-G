@@ -70,14 +70,8 @@ fun AppSettingsSheet(
         }
         val paletteText = az.pdr.taqdiya2.util.AppThemeCatalog.paletteTitleArabic(settings.colorPalette)
         val scalePct = resolveUiScalePercent(settings.uiScaleMode)
-        val fontText = when (settings.fontFamilyKey) {
-            "VAZIRMATN" -> "وزير"
-            "RUBIK" -> "روبيك"
-            "BALOO" -> "Baloo"
-            "SYSTEM" -> "النظام"
-            else -> "IBM Plex"
-        }
-        "$themeText • $paletteText • $scalePct% • $fontText"
+        val rialText = if (settings.showRial) "مع الريال" else "درهم فقط"
+        "$themeText • $paletteText • $scalePct% • $rialText"
     }
 
     val marketSummary = remember(settings) {
@@ -92,9 +86,13 @@ fun AppSettingsSheet(
     }
 
     val behaviorSummary = remember(settings) {
-        val rialText = if (settings.showRial) "مع الريال" else "درهم فقط"
+        val startupText = when (settings.startupTabMode) {
+            "MARKET" -> "عند البائع"
+            "REMEMBER_LAST" -> "آخر شاشة"
+            else -> "التحضير"
+        }
         val chipsText = if (settings.frequentChipsLimit == 0) "شرائح مخفية" else "${settings.frequentChipsLimit} سلعة"
-        "$rialText • $chipsText • سلة ${settings.trashRetentionDays} يوم"
+        "$startupText • $chipsText • سلة ${settings.trashRetentionDays} يوم"
     }
 
     val privacySummary = remember(settings) {
@@ -104,7 +102,7 @@ fun AppSettingsSheet(
             else -> "إخفاء المبالغ كلها"
         }
         val pinText = if (settings.pinCode.isNotBlank()) "PIN مفعل" else "بدون PIN"
-        "$eyeText • $pinText • النسخ الاحتياطي"
+        "$eyeText • $pinText • النسخ والويدجت"
     }
 
     ModalBottomSheet(
@@ -127,7 +125,7 @@ fun AppSettingsSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "الإعدادات الشاملة",
+                    text = "الإعدادات",
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
@@ -147,7 +145,7 @@ fun AppSettingsSheet(
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
 
             CollapsibleSettingsAccordionCard(
-                title = "1. المظهر، الخطوط، واللمس",
+                title = "المظهر والعرض",
                 summary = appearanceSummary,
                 icon = Icons.Outlined.Palette,
                 iconTint = MaterialTheme.colorScheme.primary,
@@ -163,7 +161,7 @@ fun AppSettingsSheet(
             }
 
             CollapsibleSettingsAccordionCard(
-                title = "2. السوق، الحاسبة، ومؤشر الأثمنة",
+                title = "السوق والحاسبة",
                 summary = marketSummary,
                 icon = Icons.Outlined.Calculate,
                 iconTint = MaterialTheme.colorScheme.secondary,
@@ -179,7 +177,7 @@ fun AppSettingsSheet(
             }
 
             CollapsibleSettingsAccordionCard(
-                title = "3. التحضير، الجيب، الجولة، وواتساب",
+                title = "التحضير والجولة والمشاركة",
                 summary = behaviorSummary,
                 icon = Icons.Outlined.Tune,
                 iconTint = MaterialTheme.colorScheme.tertiary,
@@ -195,7 +193,7 @@ fun AppSettingsSheet(
             }
 
             CollapsibleSettingsAccordionCard(
-                title = "4. الخصوصية، الرمز السري، والنسخ",
+                title = "الخصوصية والنسخ والويدجت",
                 summary = privacySummary,
                 icon = Icons.Outlined.Security,
                 iconTint = MaterialTheme.colorScheme.primary,

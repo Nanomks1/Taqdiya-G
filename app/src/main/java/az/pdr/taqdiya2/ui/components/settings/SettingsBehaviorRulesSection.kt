@@ -55,14 +55,50 @@ fun SettingsBehaviorRulesSectionContent(
         mutableStateOf(settings.defaultRoundTitle)
     }
 
-    // 1. Currency & HomePrep Display
-    SettingsSwitchRow(
-        title = "إظهار الريال بجانب الدرهم",
-        subtitle = "1 درهم = 20 ريال",
-        checked = settings.showRial,
-        onToggle = callbacks.onToggleShowRial,
-        testTag = "toggle_show_rial_card"
+    // 1. التحضير والشاشة الرئيسية
+    SettingsSubGroupHeader(title = "التحضير والشاشة الرئيسية", showTopDivider = false)
+
+    Text(
+        text = "الشاشة الافتراضية عند فتح التطبيق:",
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        fontWeight = FontWeight.Bold
     )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        SettingsOptionTile(
+            title = "التحضير",
+            subtitle = "",
+            icon = Icons.Outlined.Home,
+            selected = settings.startupTabMode == "PREP",
+            onClick = { callbacks.onUpdateStartupTabMode("PREP") },
+            modifier = Modifier
+                .weight(1f)
+                .testTag("startup_tab_prep")
+        )
+        SettingsOptionTile(
+            title = "عند البائع",
+            subtitle = "",
+            icon = Icons.Outlined.Scale,
+            selected = settings.startupTabMode == "MARKET",
+            onClick = { callbacks.onUpdateStartupTabMode("MARKET") },
+            modifier = Modifier
+                .weight(1f)
+                .testTag("startup_tab_market")
+        )
+        SettingsOptionTile(
+            title = "آخر شاشة",
+            subtitle = "",
+            icon = Icons.Outlined.History,
+            selected = settings.startupTabMode == "REMEMBER_LAST",
+            onClick = { callbacks.onUpdateStartupTabMode("REMEMBER_LAST") },
+            modifier = Modifier
+                .weight(1f)
+                .testTag("startup_tab_remember")
+        )
+    }
 
     SettingsSwitchRow(
         title = "تقدير تكلفة النواقص قبل الخروج",
@@ -118,77 +154,8 @@ fun SettingsBehaviorRulesSectionContent(
         }
     }
 
-    Text(
-        text = "الشاشة الافتراضية عند فتح التطبيق:",
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        fontWeight = FontWeight.Bold
-    )
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        SettingsOptionTile(
-            title = "التحضير",
-            subtitle = "",
-            icon = Icons.Outlined.Home,
-            selected = settings.startupTabMode == "PREP",
-            onClick = { callbacks.onUpdateStartupTabMode("PREP") },
-            modifier = Modifier
-                .weight(1f)
-                .testTag("startup_tab_prep")
-        )
-        SettingsOptionTile(
-            title = "عند البائع",
-            subtitle = "",
-            icon = Icons.Outlined.Scale,
-            selected = settings.startupTabMode == "MARKET",
-            onClick = { callbacks.onUpdateStartupTabMode("MARKET") },
-            modifier = Modifier
-                .weight(1f)
-                .testTag("startup_tab_market")
-        )
-        SettingsOptionTile(
-            title = "آخر شاشة",
-            subtitle = "",
-            icon = Icons.Outlined.History,
-            selected = settings.startupTabMode == "REMEMBER_LAST",
-            onClick = { callbacks.onUpdateStartupTabMode("REMEMBER_LAST") },
-            modifier = Modifier
-                .weight(1f)
-                .testTag("startup_tab_remember")
-        )
-    }
-
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-
-    // 2. Pocket Budget Quick Presets
-    val pocketPresets = remember(settings.pocketBudgetPresetsCsv) {
-        CurrencyFormatter.parseMoneyPresetsCsv(
-            settings.pocketBudgetPresetsCsv,
-            listOf(50.0, 100.0, 150.0, 200.0, 300.0, 500.0)
-        )
-    }
-    SettingsMoneyPresetEditor(
-        title = "اختصارات ميزانية الجيب:",
-        subtitle = "",
-        presets = pocketPresets,
-        inputPlaceholder = "أضف مبلغاً...",
-        onAddPreset = { callbacks.onAddMoneyPreset("POCKET", it) },
-        onRemovePreset = { callbacks.onRemoveMoneyPreset("POCKET", it) },
-        onResetToDefaults = { callbacks.onResetMoneyPresetsToDefault("POCKET") },
-        testTagPrefix = "pocket_preset_editor"
-    )
-
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-
-    // 3. Round Lifecycle Defaults
-    Text(
-        text = "إعدادات إنهاء الجولة وبدء جولة جديدة:",
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        fontWeight = FontWeight.Bold
-    )
+    // 2. الجولة والأرشيف
+    SettingsSubGroupHeader(title = "الجولة والأرشيف")
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -270,15 +237,26 @@ fun SettingsBehaviorRulesSectionContent(
         testTag = "toggle_auto_carryover_pocket"
     )
 
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-
-    // 4. WhatsApp Share Format & Trash Retention
-    Text(
-        text = "مشاركة قائمة واتساب:",
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        fontWeight = FontWeight.Bold
+    val pocketPresets = remember(settings.pocketBudgetPresetsCsv) {
+        CurrencyFormatter.parseMoneyPresetsCsv(
+            settings.pocketBudgetPresetsCsv,
+            listOf(50.0, 100.0, 150.0, 200.0, 300.0, 500.0)
+        )
+    }
+    SettingsMoneyPresetEditor(
+        title = "اختصارات ميزانية الجيب:",
+        subtitle = "",
+        presets = pocketPresets,
+        inputPlaceholder = "أضف مبلغاً...",
+        onAddPreset = { callbacks.onAddMoneyPreset("POCKET", it) },
+        onRemovePreset = { callbacks.onRemoveMoneyPreset("POCKET", it) },
+        onResetToDefaults = { callbacks.onResetMoneyPresetsToDefault("POCKET") },
+        testTagPrefix = "pocket_preset_editor"
     )
+
+    // 3. المشاركة والمحذوفات
+    SettingsSubGroupHeader(title = "المشاركة والمحذوفات")
+
     SettingsSwitchRow(
         title = "تضمين الأثمنة التقديرية في نص المشاركة",
         subtitle = "",
@@ -307,7 +285,6 @@ fun SettingsBehaviorRulesSectionContent(
         }
     }
 
-    Spacer(modifier = Modifier.width(2.dp))
     Text(
         text = "مدة الاحتفاظ بالمحذوفات قبل الحذف النهائي:",
         style = MaterialTheme.typography.titleSmall,

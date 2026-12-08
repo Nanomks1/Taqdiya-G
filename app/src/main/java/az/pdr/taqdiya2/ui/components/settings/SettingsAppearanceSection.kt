@@ -53,7 +53,9 @@ fun SettingsAppearanceSectionContent(
 ) {
     var showFontPreview by remember { mutableStateOf(false) }
 
-    // 1. Theme Mode
+    // 1. الإضاءة والألوان
+    SettingsSubGroupHeader(title = "الإضاءة والألوان", showTopDivider = false)
+
     Text(
         text = "إضاءة ومظهر الشاشة:",
         style = MaterialTheme.typography.titleSmall,
@@ -168,39 +170,10 @@ fun SettingsAppearanceSectionContent(
         }
     }
 
-    // 3. Animation Mode
-    Text(
-        text = "المؤثرات الحركية وسرعة الانتقال:",
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        fontWeight = FontWeight.Bold
-    )
-    val isAnimOff = settings.animationMode == "OFF"
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        SettingsBadgeTile(
-            title = "خفيفة وسريعة",
-            badge = "موصى به",
-            selected = !isAnimOff,
-            onClick = { callbacks.onUpdateAnimationMode("LIGHT") },
-            modifier = Modifier
-                .weight(1f)
-                .testTag("anim_mode_light_button")
-        )
-        SettingsBadgeTile(
-            title = "إطفاء الحركات",
-            badge = "فوري",
-            selected = isAnimOff,
-            onClick = { callbacks.onUpdateAnimationMode("OFF") },
-            modifier = Modifier
-                .weight(1f)
-                .testTag("anim_mode_off_button")
-        )
-    }
+    // 2. الخط والحجم
+    SettingsSubGroupHeader(title = "الخط والحجم")
 
-    // 4. UI Scale (85% to 122%)
+    // UI Scale (85% to 122%)
     val currentScalePercent = resolveUiScalePercent(settings.uiScaleMode)
     val scaleDescription = when {
         currentScalePercent <= 90 -> "مدمج وصغير"
@@ -518,9 +491,48 @@ fun SettingsAppearanceSectionContent(
         }
     }
 
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+    // 3. العرض والتفاعل
+    SettingsSubGroupHeader(title = "العرض والتفاعل")
 
-    // 6. Haptic feedback toggle
+    SettingsSwitchRow(
+        title = "إظهار الريال بجانب الدرهم",
+        subtitle = "1 درهم = 20 ريال",
+        checked = settings.showRial,
+        onToggle = callbacks.onToggleShowRial,
+        testTag = "toggle_show_rial_card"
+    )
+
+    Text(
+        text = "المؤثرات الحركية وسرعة الانتقال:",
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        fontWeight = FontWeight.Bold
+    )
+    val isAnimOff = settings.animationMode == "OFF"
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        SettingsBadgeTile(
+            title = "خفيفة وسريعة",
+            badge = "موصى به",
+            selected = !isAnimOff,
+            onClick = { callbacks.onUpdateAnimationMode("LIGHT") },
+            modifier = Modifier
+                .weight(1f)
+                .testTag("anim_mode_light_button")
+        )
+        SettingsBadgeTile(
+            title = "إطفاء الحركات",
+            badge = "فوري",
+            selected = isAnimOff,
+            onClick = { callbacks.onUpdateAnimationMode("OFF") },
+            modifier = Modifier
+                .weight(1f)
+                .testTag("anim_mode_off_button")
+        )
+    }
+
     SettingsSwitchRow(
         title = "اهتزاز اللمس",
         subtitle = "",

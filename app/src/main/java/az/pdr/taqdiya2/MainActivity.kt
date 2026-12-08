@@ -288,7 +288,6 @@ fun TaqdiyaApp(
 
     // Parent menu stack tracking so pressing Back or Close inside a nested tool/setting returns to its parent menu
     var returnMenuAfterSubDialog by rememberSaveable { mutableStateOf<String?>(null) }
-    var didOpenSettingsFromTools by rememberSaveable { mutableStateOf(false) }
 
     fun closeSubDialogAndRestoreParent(closeAction: () -> Unit) {
         closeAction()
@@ -301,14 +300,6 @@ fun TaqdiyaApp(
                 returnMenuAfterSubDialog = null
                 showToolsMenuDialog = true
             }
-        }
-    }
-
-    fun closeSettingsAndRestoreParent() {
-        showSettingsSheet = false
-        if (didOpenSettingsFromTools) {
-            didOpenSettingsFromTools = false
-            showToolsMenuDialog = true
         }
     }
 
@@ -340,7 +331,6 @@ fun TaqdiyaApp(
         editingShoppingItem = null
         priceHistoryTarget = null
         returnMenuAfterSubDialog = null
-        didOpenSettingsFromTools = false
 
         when (dest) {
             WidgetContracts.DEST_QUICK_ADD -> {
@@ -448,7 +438,7 @@ fun TaqdiyaApp(
             showDictionaryDialog -> closeSubDialogAndRestoreParent { showDictionaryDialog = false }
             showVendorManagerDialog -> closeSubDialogAndRestoreParent { showVendorManagerDialog = false }
             showShareDialog -> closeSubDialogAndRestoreParent { showShareDialog = false }
-            showSettingsSheet -> closeSettingsAndRestoreParent()
+            showSettingsSheet -> showSettingsSheet = false
             showQuickAddPad -> showQuickAddPad = false
             showBudgetDialog -> showBudgetDialog = false
             showToolsMenuDialog -> showToolsMenuDialog = false
@@ -504,7 +494,6 @@ fun TaqdiyaApp(
                 onTogglePrivacyMask = viewModel::togglePrivacyMask,
                 onOpenSettingsClick = {
                     settingsInitialSection = SettingsSection.APPEARANCE
-                    didOpenSettingsFromTools = false
                     showSettingsSheet = true
                 },
                 onEditBudgetClick = { showBudgetDialog = true },
@@ -682,7 +671,6 @@ fun TaqdiyaApp(
                         },
                         onOpenMarketCalculatorSettings = {
                             settingsInitialSection = SettingsSection.MARKET_CALC
-                            didOpenSettingsFromTools = false
                             returnMenuAfterSubDialog = null
                             showSettingsSheet = true
                         },
@@ -768,19 +756,15 @@ fun TaqdiyaApp(
 
     if (showToolsMenuDialog) {
         ToolsMenuDialog(
+            vendorsCount = uiState.vendors.size,
+            dictionaryCount = uiState.dictionaryItems.size,
+            priceHistoryCount = uiState.priceHistory.size,
             totalTrashCount = uiState.totalTrashCount,
-            trashRetentionDays = uiState.appSettings.trashRetentionDays,
             onDismiss = { showToolsMenuDialog = false },
             onOpenPriceTracker = {
                 showToolsMenuDialog = false
                 returnMenuAfterSubDialog = "TOOLS"
                 showPriceTrackerDialog = true
-            },
-            onOpenMarketCalculatorSettings = {
-                showToolsMenuDialog = false
-                settingsInitialSection = SettingsSection.MARKET_CALC
-                didOpenSettingsFromTools = true
-                showSettingsSheet = true
             },
             onOpenPassingExpense = {
                 showToolsMenuDialog = false
@@ -807,17 +791,6 @@ fun TaqdiyaApp(
                 showToolsMenuDialog = false
                 returnMenuAfterSubDialog = "TOOLS"
                 showTrashBinDialog = true
-            },
-            onOpenSettings = {
-                showToolsMenuDialog = false
-                settingsInitialSection = SettingsSection.APPEARANCE
-                didOpenSettingsFromTools = true
-                showSettingsSheet = true
-            },
-            onOpenBackupRestore = {
-                showToolsMenuDialog = false
-                returnMenuAfterSubDialog = "TOOLS"
-                showBackupRestoreDialog = true
             }
         )
     }
@@ -969,7 +942,7 @@ fun TaqdiyaApp(
             settings = uiState.appSettings,
             callbacks = settingsCallbacks,
             initialExpandedSection = settingsInitialSection,
-            onDismiss = { closeSettingsAndRestoreParent() }
+            onDismiss = { showSettingsSheet = false }
         )
     }
 

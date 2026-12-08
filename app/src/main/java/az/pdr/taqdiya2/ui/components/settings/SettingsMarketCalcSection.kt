@@ -53,9 +53,11 @@ fun SettingsMarketCalcSectionContent(
     var selectedUnitManagerTab by remember { mutableStateOf("COUNT") }
     var newTabUnitText by remember { mutableStateOf("") }
 
-    // 1. Default Tab & Currency
+    // 1. الحاسبة والأزرار السريعة
+    SettingsSubGroupHeader(title = "الحاسبة والأزرار السريعة", showTopDivider = false)
+
     Text(
-        text = "التبويب الافتراضي عند فتح الحاسبة بدون ملاحظة:",
+        text = "التبويب الافتراضي عند فتح الحاسبة:",
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
         fontWeight = FontWeight.Bold
@@ -140,15 +142,60 @@ fun SettingsMarketCalcSectionContent(
         )
     }
 
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-
-    // 2. Price Trend Analyzer Rules (حساسية الغلاء والرخاء ومرجع المقارنة)
-    Text(
-        text = "قواعد مؤشر «الغلاء والرخاء»:",
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        fontWeight = FontWeight.Bold
+    SettingsSwitchRow(
+        title = "زر الشراء السريع (✓ د.م)",
+        subtitle = "",
+        checked = settings.enableQuickFixedBuyButton,
+        onToggle = callbacks.onToggleEnableQuickFixedBuyButton,
+        testTag = "toggle_quick_fixed_buy_button"
     )
+    SettingsSwitchRow(
+        title = "خيار ثمن التنقية للسمك والدجاج",
+        subtitle = "",
+        checked = settings.showCleaningFeeOption,
+        onToggle = callbacks.onToggleShowCleaningFeeOption,
+        testTag = "toggle_show_cleaning_fee"
+    )
+
+    if (settings.showCleaningFeeOption) {
+        val cleaningPresets = remember(settings.cleaningFeePresetsCsv) {
+            CurrencyFormatter.parseMoneyPresetsCsv(
+                settings.cleaningFeePresetsCsv,
+                listOf(2.0, 3.0, 4.0, 5.0)
+            )
+        }
+        SettingsMoneyPresetEditor(
+            title = "أزرار ثمن التنقية:",
+            subtitle = "",
+            presets = cleaningPresets,
+            inputPlaceholder = "أضف مبلغاً...",
+            onAddPreset = { callbacks.onAddMoneyPreset("CLEANING", it) },
+            onRemovePreset = { callbacks.onRemoveMoneyPreset("CLEANING", it) },
+            onResetToDefaults = { callbacks.onResetMoneyPresetsToDefault("CLEANING") },
+            testTagPrefix = "cleaning_preset_editor"
+        )
+    }
+
+    val fixedPresets = remember(settings.fixedAmountPresetsCsv) {
+        CurrencyFormatter.parseMoneyPresetsCsv(
+            settings.fixedAmountPresetsCsv,
+            listOf(1.0, 2.0, 3.0, 5.0, 10.0, 15.0, 20.0, 30.0)
+        )
+    }
+    SettingsMoneyPresetEditor(
+        title = "أزرار المبلغ المقطوع:",
+        subtitle = "",
+        presets = fixedPresets,
+        inputPlaceholder = "أضف مبلغاً...",
+        onAddPreset = { callbacks.onAddMoneyPreset("FIXED", it) },
+        onRemovePreset = { callbacks.onRemoveMoneyPreset("FIXED", it) },
+        onResetToDefaults = { callbacks.onResetMoneyPresetsToDefault("FIXED") },
+        testTagPrefix = "fixed_preset_editor"
+    )
+
+    // 2. التنبيهات وتجربة السوق
+    SettingsSubGroupHeader(title = "التنبيهات وتجربة السوق")
+
     SettingsSwitchRow(
         title = "إظهار شارات الغلاء والرخاء",
         subtitle = "",
@@ -215,22 +262,6 @@ fun SettingsMarketCalcSectionContent(
         }
     }
 
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-
-    // 3. Market Experience & Payment Switches
-    Text(
-        text = "خيارات السوق والدفع:",
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        fontWeight = FontWeight.Bold
-    )
-    SettingsSwitchRow(
-        title = "زر الشراء السريع (✓ د.م)",
-        subtitle = "",
-        checked = settings.enableQuickFixedBuyButton,
-        onToggle = callbacks.onToggleEnableQuickFixedBuyButton,
-        testTag = "toggle_quick_fixed_buy_button"
-    )
     SettingsSwitchRow(
         title = "إبقاء الشاشة مضاءة عند البائع",
         subtitle = "",
@@ -245,60 +276,10 @@ fun SettingsMarketCalcSectionContent(
         onToggle = callbacks.onToggleAutoSettleVendorPendingBalance,
         testTag = "toggle_auto_settle_pending_balance"
     )
-    SettingsSwitchRow(
-        title = "خيار ثمن التنقية للسمك والدجاج",
-        subtitle = "",
-        checked = settings.showCleaningFeeOption,
-        onToggle = callbacks.onToggleShowCleaningFeeOption,
-        testTag = "toggle_show_cleaning_fee"
-    )
 
-    // 4. Custom Money Presets inside Calculator (Cleaning Fee & Fixed Amounts)
-    if (settings.showCleaningFeeOption) {
-        val cleaningPresets = remember(settings.cleaningFeePresetsCsv) {
-            CurrencyFormatter.parseMoneyPresetsCsv(
-                settings.cleaningFeePresetsCsv,
-                listOf(2.0, 3.0, 4.0, 5.0)
-            )
-        }
-        SettingsMoneyPresetEditor(
-            title = "أزرار ثمن التنقية:",
-            subtitle = "",
-            presets = cleaningPresets,
-            inputPlaceholder = "أضف مبلغاً...",
-            onAddPreset = { callbacks.onAddMoneyPreset("CLEANING", it) },
-            onRemovePreset = { callbacks.onRemoveMoneyPreset("CLEANING", it) },
-            onResetToDefaults = { callbacks.onResetMoneyPresetsToDefault("CLEANING") },
-            testTagPrefix = "cleaning_preset_editor"
-        )
-    }
+    // 3. الربط التلقائي للمقادير
+    SettingsSubGroupHeader(title = "الربط التلقائي للمقادير")
 
-    val fixedPresets = remember(settings.fixedAmountPresetsCsv) {
-        CurrencyFormatter.parseMoneyPresetsCsv(
-            settings.fixedAmountPresetsCsv,
-            listOf(1.0, 2.0, 3.0, 5.0, 10.0, 15.0, 20.0, 30.0)
-        )
-    }
-    SettingsMoneyPresetEditor(
-        title = "أزرار المبلغ المقطوع:",
-        subtitle = "",
-        presets = fixedPresets,
-        inputPlaceholder = "أضف مبلغاً...",
-        onAddPreset = { callbacks.onAddMoneyPreset("FIXED", it) },
-        onRemovePreset = { callbacks.onRemoveMoneyPreset("FIXED", it) },
-        onResetToDefaults = { callbacks.onResetMoneyPresetsToDefault("FIXED") },
-        testTagPrefix = "fixed_preset_editor"
-    )
-
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-
-    // 5. Auto-Link Rules & Collapsible Unit-to-Tab Manager
-    Text(
-        text = "الربط التلقائي للملاحظات والمقادير:",
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        fontWeight = FontWeight.Bold
-    )
     SettingsSwitchRow(
         title = "ربط المبالغ المالية بتبويب «مبلغ مقطوع»",
         subtitle = "",
