@@ -136,7 +136,7 @@ fun VendorManagerDialog(
                                     selectedIconKey = VendorIconMapper.inferIconKeyFromName(it, "store")
                                 }
                             },
-                            label = { Text("اسم البائع (مثال: مول البيض، مول الحوت...)") },
+                            label = { Text("اسم البائع") },
                             singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -220,12 +220,6 @@ fun VendorManagerDialog(
                     }
                     }
                 } else {
-                    Text(
-                        text = "يمكنك تعديل الأسماء أو الترتيب أو إضافة أي بائع عابر في السوق:",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
 
                     LazyColumn(
                         modifier = Modifier

@@ -25,14 +25,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.Clear
-import androidx.compose.material.icons.outlined.ContentPasteGo
-import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.MenuBook
-import androidx.compose.material.icons.outlined.QueryStats
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -43,11 +37,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,12 +50,11 @@ import androidx.compose.ui.unit.dp
 import az.pdr.taqdiya2.data.local.DictionaryItemEntity
 import az.pdr.taqdiya2.data.local.ShoppingItemEntity
 import az.pdr.taqdiya2.data.local.VendorEntity
-import az.pdr.taqdiya2.ui.components.CalmOutlinedActionButton
 import az.pdr.taqdiya2.ui.components.CompactPrepItemRow
 import az.pdr.taqdiya2.ui.components.VendorIconMapper
+import az.pdr.taqdiya2.ui.theme.LocalIsDarkTheme
 import az.pdr.taqdiya2.ui.theme.LocalReduceMotion
 import az.pdr.taqdiya2.ui.theme.ambientCardBorder
-import az.pdr.taqdiya2.ui.theme.ambientCardShadow
 import az.pdr.taqdiya2.ui.theme.heroPrimaryContainerColor
 import az.pdr.taqdiya2.ui.theme.heroPrimaryContentColor
 import az.pdr.taqdiya2.ui.theme.heroPrimaryDarkBorder
@@ -77,21 +66,19 @@ import az.pdr.taqdiya2.util.CurrencyFormatter
 @Composable
 fun HomePrepScreen(
     uiState: HomePrepUiState,
+    showSearchBar: Boolean = false,
+    onDismissSearch: () -> Unit = {},
     onOpenQuickPadForVendor: (Long?) -> Unit,
     onQuickAddDictionaryItem: (DictionaryItemEntity) -> Unit,
     onSearchQueryChanged: (String) -> Unit,
     onFilterVendorChanged: (Long?) -> Unit,
     onEditItemClick: (ShoppingItemEntity) -> Unit,
     onDeleteItemClick: (ShoppingItemEntity) -> Unit,
-    onOpenDictionaryClick: () -> Unit,
-    onOpenVendorsClick: () -> Unit,
-    onOpenPriceTrackerClick: () -> Unit,
-    onOpenWhatsAppImportClick: () -> Unit = {},
+    onTogglePinItem: (ShoppingItemEntity) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
     val reduceMotion = LocalReduceMotion.current
-    var showSearchBar by rememberSaveable { mutableStateOf(false) }
 
     val allRoundItems = remember(uiState.shoppingItems) {
         uiState.shoppingItems.filter { !it.isDeleted }
@@ -120,6 +107,8 @@ fun HomePrepScreen(
         if (frequentLimit <= 0) emptyList() else uiState.dictionaryItems.take(frequentLimit)
     }
 
+    val isSearchPanelOpen = showSearchBar || uiState.searchQuery.isNotBlank() || uiState.filterVendorId != null
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -127,208 +116,42 @@ fun HomePrepScreen(
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 104.dp),
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 92.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // 1. Single Compact Action Strip (البائعون، القاموس، الأثمنة + بحث أيقوني)
-            item(key = "prep_compact_action_strip") {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+            // 1. On-Demand Search & Filter Panel (hidden until tapped in TopPocketBar)
+            if (isSearchPanelOpen) {
+                item(key = "prep_search_filter_panel") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        val pillShape = RoundedCornerShape(10.dp)
-
-                        Surface(
-                            modifier = Modifier
-                                .heightIn(min = 34.dp)
-                                .tactilePressScale()
-                                .clip(pillShape)
-                                .clickable(onClick = onOpenVendorsClick)
-                                .testTag("card_open_vendors_button"),
-                            color = MaterialTheme.colorScheme.surface,
-                            border = ambientCardBorder(),
-                            shape = pillShape
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Storefront,
-                                    contentDescription = "إدارة البائعين",
-                                    modifier = Modifier.size(15.dp),
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    text = "البائعون",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-
-                        Surface(
-                            modifier = Modifier
-                                .heightIn(min = 34.dp)
-                                .tactilePressScale()
-                                .clip(pillShape)
-                                .clickable(onClick = onOpenDictionaryClick)
-                                .testTag("card_open_dictionary_button"),
-                            color = MaterialTheme.colorScheme.surface,
-                            border = ambientCardBorder(),
-                            shape = pillShape
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.MenuBook,
-                                    contentDescription = "القاموس",
-                                    modifier = Modifier.size(15.dp),
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    text = "القاموس",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-
-                        Surface(
-                            modifier = Modifier
-                                .heightIn(min = 34.dp)
-                                .tactilePressScale()
-                                .clip(pillShape)
-                                .clickable(onClick = onOpenPriceTrackerClick)
-                                .testTag("card_open_price_tracker_button"),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            shape = pillShape
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.QueryStats,
-                                    contentDescription = "كناش الأثمنة",
-                                    modifier = Modifier.size(15.dp),
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    text = "الأثمنة",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-
-                        Surface(
-                            modifier = Modifier
-                                .heightIn(min = 34.dp)
-                                .tactilePressScale()
-                                .clip(pillShape)
-                                .clickable(onClick = onOpenWhatsAppImportClick)
-                                .testTag("card_open_whatsapp_import_button"),
-                            color = MaterialTheme.colorScheme.surface,
-                            border = ambientCardBorder(),
-                            shape = pillShape
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.ContentPasteGo,
-                                    contentDescription = "استيراد قائمة من نص",
-                                    modifier = Modifier.size(15.dp),
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    text = "استيراد",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-
-                        Surface(
-                            modifier = Modifier
-                                .heightIn(min = 34.dp)
-                                .tactilePressScale()
-                                .clip(pillShape)
-                                .clickable { showSearchBar = !showSearchBar },
-                            color = if (showSearchBar || uiState.searchQuery.isNotBlank() || uiState.filterVendorId != null) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surface
-                            },
-                            border = ambientCardBorder(),
-                            shape = pillShape
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Search,
-                                    contentDescription = "بحث وتصفية النواقص",
-                                    modifier = Modifier.size(16.dp),
-                                    tint = if (showSearchBar || uiState.searchQuery.isNotBlank() || uiState.filterVendorId != null) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    if (showSearchBar || uiState.searchQuery.isNotBlank() || uiState.filterVendorId != null) {
-                        Spacer(modifier = Modifier.height(8.dp))
                         OutlinedTextField(
                             value = uiState.searchQuery,
                             onValueChange = onSearchQueryChanged,
-                            placeholder = { Text("ابحث في قائمة النواقص…") },
+                            placeholder = { Text("ابحث في النواقص…") },
                             leadingIcon = {
                                 Icon(Icons.Outlined.Search, contentDescription = "بحث")
                             },
                             trailingIcon = {
-                                if (uiState.searchQuery.isNotEmpty()) {
-                                    IconButton(onClick = { onSearchQueryChanged("") }) {
-                                        Icon(Icons.Outlined.Clear, contentDescription = "مسح")
+                                IconButton(
+                                    onClick = {
+                                        onSearchQueryChanged("")
+                                        onFilterVendorChanged(null)
+                                        onDismissSearch()
                                     }
+                                ) {
+                                    Icon(Icons.Outlined.Clear, contentDescription = "إغلاق البحث")
                                 }
                             },
                             singleLine = true,
-                            shape = RoundedCornerShape(13.dp),
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("shopping_list_search_input")
                         )
+
                         if (vendorsWithAnyItems.size >= 2 || uiState.filterVendorId != null) {
-                            Spacer(modifier = Modifier.height(6.dp))
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -357,105 +180,12 @@ fun HomePrepScreen(
                 }
             }
 
-            // 1.5 Pre-Departure Pending Cost Estimate Strip (shown when enabled & estimated cost > 0)
-            val estimate = uiState.pendingCostEstimate
-            if (uiState.appSettings.showPreDepartureEstimateStrip && estimate.hasAnyEstimate) {
-                item(key = "pending_cost_estimate_strip") {
-                    val projectedTotal = CurrencyFormatter.roundMoney(
-                        uiState.totalActualSpentDirhams + estimate.totalEstimatedDirhams
-                    )
-                    val overBudgetBy = if (uiState.initialPocketDirhams > 0.0) {
-                        CurrencyFormatter.roundMoney(projectedTotal - uiState.initialPocketDirhams)
-                    } else {
-                        0.0
-                    }
-                    val isOverPocket = overBudgetBy > 0.5
-                    val stripShape = RoundedCornerShape(12.dp)
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("pending_cost_estimate_strip"),
-                        color = if (isOverPocket) {
-                            MaterialTheme.colorScheme.errorContainer
-                        } else {
-                            MaterialTheme.colorScheme.surface
-                        },
-                        border = if (isOverPocket) null else ambientCardBorder(),
-                        shape = stripShape
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 7.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Calculate,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                    tint = if (isOverPocket) {
-                                        MaterialTheme.colorScheme.onErrorContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.primary
-                                    }
-                                )
-                                val countNote = if (estimate.isPartial) {
-                                    " (${estimate.pricedItemsCount} من ${estimate.totalPendingItemsCount})"
-                                } else {
-                                    ""
-                                }
-                                Text(
-                                    text = "تقدير النواقص: ~${CurrencyFormatter.formatDirhams(estimate.totalEstimatedDirhams)}$countNote",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (isOverPocket) {
-                                        MaterialTheme.colorScheme.onErrorContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            if (isOverPocket) {
-                                Text(
-                                    text = "يفوق الجيب بـ ${CurrencyFormatter.formatDirhams(overBudgetBy)}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onErrorContainer,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            } else if (uiState.appSettings.showRial) {
-                                Text(
-                                    text = "(${CurrencyFormatter.formatRials(estimate.totalEstimatedDirhams)})",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
             // 2. Empty State: Either Truly Empty Round OR Empty Search/Filter Result
             if (allRoundItems.isEmpty()) {
                 item(key = "instant_starter_grid") {
-                    val starterShape = RoundedCornerShape(18.dp)
+                    val starterShape = RoundedCornerShape(16.dp)
                     Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .ambientCardShadow(shape = starterShape, elevation = 5.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         color = MaterialTheme.colorScheme.surface,
                         border = ambientCardBorder(),
                         shape = starterShape
@@ -467,22 +197,15 @@ fun HomePrepScreen(
                         ) {
                             Text(
                                 text = if (starterFrequentItems.isEmpty()) {
-                                    "كناش النواقص جاهز. اضغط «+ إضافة سريعة» لبدء القائمة:"
+                                    "القائمة فارغة — اضغط (+) لإضافة النواقص"
                                 } else {
-                                    "كناش النواقص جاهز. اضغط على أي غرض لإضافته فوراً:"
+                                    "إضافة سريعة:"
                                 },
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Bold
                             )
                             if (starterFrequentItems.isNotEmpty()) {
-                                Spacer(modifier = Modifier.height(3.dp))
-                                Text(
-                                    text = "بلمسة واحدة يتوزع كل غرض تلقائياً على البائع المخصص له:",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-
                                 Spacer(modifier = Modifier.height(10.dp))
 
                                 FlowRow(
@@ -495,7 +218,7 @@ fun HomePrepScreen(
                                         Surface(
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .heightIn(min = 48.dp)
+                                                .heightIn(min = 46.dp)
                                                 .tactilePressScale()
                                                 .clip(RoundedCornerShape(12.dp))
                                                 .clickable {
@@ -503,7 +226,7 @@ fun HomePrepScreen(
                                                     onQuickAddDictionaryItem(dictItem)
                                                 }
                                                 .testTag("quick_chip_${dictItem.id}"),
-                                            color = MaterialTheme.colorScheme.surfaceVariant,
+                                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                                             shape = RoundedCornerShape(12.dp)
                                         ) {
                                             Box(
@@ -514,7 +237,7 @@ fun HomePrepScreen(
                                                     text = "+ ${dictItem.name}",
                                                     style = MaterialTheme.typography.labelLarge,
                                                     color = MaterialTheme.colorScheme.onSurface,
-                                                    fontWeight = FontWeight.Bold,
+                                                    fontWeight = FontWeight.SemiBold,
                                                     maxLines = 2,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
@@ -534,7 +257,7 @@ fun HomePrepScreen(
                             .testTag("empty_search_filter_card"),
                         color = MaterialTheme.colorScheme.surface,
                         border = ambientCardBorder(),
-                        shape = RoundedCornerShape(16.dp)
+                        shape = RoundedCornerShape(14.dp)
                     ) {
                         Column(
                             modifier = Modifier
@@ -544,7 +267,7 @@ fun HomePrepScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "لا توجد أغراض مطابقة للبحث أو التصفية الحالية",
+                                text = "لا توجد نتائج مطابقة",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Bold
@@ -553,17 +276,17 @@ fun HomePrepScreen(
                                 onClick = {
                                     onSearchQueryChanged("")
                                     onFilterVendorChanged(null)
-                                    showSearchBar = false
+                                    onDismissSearch()
                                 },
                                 modifier = Modifier.testTag("clear_search_and_filter_button")
                             ) {
-                                Text("إظهار كل القائمة")
+                                Text("إظهار الكل")
                             }
                         }
                     }
                 }
             } else {
-                // 3. Compact High-Density Vendor Ledger Cards
+                // 3. Airy, Eye-Friendly Vendor Cards
                 val vendorsToShow = uiState.vendors.filter { groupedByVendor.containsKey(it.id) }
                 items(vendorsToShow, key = { "vendor_group_${it.id}" }) { vendor ->
                     val vendorItems = groupedByVendor[vendor.id].orEmpty()
@@ -577,21 +300,21 @@ fun HomePrepScreen(
                         animateChanges = !reduceMotion,
                         onOpenQuickPadForVendor = { onOpenQuickPadForVendor(vendor.id) },
                         onEditItem = onEditItemClick,
-                        onDeleteItem = onDeleteItemClick
+                        onDeleteItem = onDeleteItemClick,
+                        onTogglePinItem = onTogglePinItem
                     )
                 }
             }
         }
 
-        // Sleek Floating Pill FAB ("+ إضافة سريعة") in bottom-end (bottom-left in RTL)
-        val fabShape = RoundedCornerShape(14.dp)
+        // Compact Squircle '+' FAB in corner so it never overlaps card rows/menus
+        val fabShape = RoundedCornerShape(16.dp)
         Surface(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(horizontal = 14.dp, vertical = 12.dp)
-                .heightIn(min = 48.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .size(52.dp)
                 .tactilePressScale()
-                .ambientCardShadow(shape = fabShape, elevation = 6.dp)
                 .clip(fabShape)
                 .clickable {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -602,24 +325,12 @@ fun HomePrepScreen(
             border = heroPrimaryDarkBorder(),
             shape = fabShape
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
+            Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    imageVector = Icons.Outlined.GridView,
-                    contentDescription = "لوحة الإضافة السريعة",
+                    imageVector = Icons.Outlined.Add,
+                    contentDescription = "إضافة سريعة",
                     tint = heroPrimaryContentColor(),
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = "+ إضافة سريعة",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = heroPrimaryContentColor(),
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    softWrap = false
+                    modifier = Modifier.size(26.dp)
                 )
             }
         }
@@ -633,13 +344,14 @@ private fun CompactVendorPrepCard(
     animateChanges: Boolean = true,
     onOpenQuickPadForVendor: () -> Unit,
     onEditItem: (ShoppingItemEntity) -> Unit,
-    onDeleteItem: (ShoppingItemEntity) -> Unit
+    onDeleteItem: (ShoppingItemEntity) -> Unit,
+    onTogglePinItem: (ShoppingItemEntity) -> Unit
 ) {
-    val cardShape = RoundedCornerShape(18.dp)
+    val isDark = LocalIsDarkTheme.current
+    val cardShape = RoundedCornerShape(16.dp)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .ambientCardShadow(shape = cardShape, elevation = 4.dp)
             .then(
                 if (animateChanges) {
                     Modifier.animateContentSize()
@@ -657,7 +369,7 @@ private fun CompactVendorPrepCard(
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {
-            // Single-Line Compact Vendor Header (Icon + Name + Count + '+ أضف')
+            // Single-Line Calm Vendor Header (Icon + Name + Count + Quiet '+' Icon)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -669,23 +381,23 @@ private fun CompactVendorPrepCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(30.dp)
+                            .size(28.dp)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)),
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.09f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = VendorIconMapper.getIcon(vendor.iconKey, vendor.name),
                             contentDescription = vendor.name,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(17.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Text(
                                 text = vendor.name,
@@ -700,7 +412,7 @@ private fun CompactVendorPrepCard(
                                 text = "(${items.size})",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -708,60 +420,59 @@ private fun CompactVendorPrepCard(
                         if (kotlin.math.abs(vendor.pendingBalanceDirhams) > 0.009) {
                             val isVendorOwingMe = vendor.pendingBalanceDirhams > 0.0
                             val absPending = kotlin.math.abs(vendor.pendingBalanceDirhams)
-                            Surface(
-                                color = if (isVendorOwingMe) {
-                                    MaterialTheme.colorScheme.tertiaryContainer
+                            Text(
+                                text = if (isVendorOwingMe) {
+                                    "↑ بقا ليا عندو: ${CurrencyFormatter.formatDirhams(absPending)}"
                                 } else {
-                                    MaterialTheme.colorScheme.errorContainer
+                                    "↓ بقا ليه عندي: ${CurrencyFormatter.formatDirhams(absPending)}"
                                 },
-                                shape = RoundedCornerShape(6.dp)
-                            ) {
-                                Text(
-                                    text = if (isVendorOwingMe) {
-                                        "↑ بقا ليا عندو: ${CurrencyFormatter.formatDirhams(absPending)}"
-                                    } else {
-                                        "↓ بقا ليه عندي: ${CurrencyFormatter.formatDirhams(absPending)}"
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (isVendorOwingMe) {
-                                        MaterialTheme.colorScheme.onTertiaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onErrorContainer
-                                    },
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                                )
-                            }
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isVendorOwingMe) {
+                                    MaterialTheme.colorScheme.tertiary
+                                } else {
+                                    MaterialTheme.colorScheme.error
+                                },
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                     }
                 }
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                CalmOutlinedActionButton(
-                    text = "أضف",
-                    icon = Icons.Outlined.Add,
-                    iconContentDescription = "إضافة",
-                    minHeight = 32.dp,
-                    horizontalPadding = 10.dp,
-                    verticalPadding = 5.dp,
-                    onClick = onOpenQuickPadForVendor,
-                    modifier = Modifier.testTag("vendor_card_add_${vendor.id}")
-                )
+                Surface(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .tactilePressScale()
+                        .clip(RoundedCornerShape(9.dp))
+                        .clickable(onClick = onOpenQuickPadForVendor)
+                        .testTag("vendor_card_add_${vendor.id}"),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.16f else 0.09f),
+                    shape = RoundedCornerShape(9.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = "إضافة غرض لـ ${vendor.name}",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(6.dp))
             HorizontalDivider(
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.32f),
-                thickness = 0.7.dp
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f),
+                thickness = 0.6.dp
             )
 
-            // High-Density Item Rows with Compact Edit & Delete Icons
+            // Clean, Uncluttered Item Rows with Single ⋮ Menu
             items.forEachIndexed { index, item ->
                 if (index > 0) {
                     HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f),
-                        thickness = 0.6.dp
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f),
+                        thickness = 0.5.dp
                     )
                 }
                 CompactPrepItemRow(
@@ -771,8 +482,10 @@ private fun CompactVendorPrepCard(
                     recurrenceRule = item.recurrenceRule,
                     onEditClick = { onEditItem(item) },
                     onDeleteClick = { onDeleteItem(item) },
+                    onTogglePinClick = { onTogglePinItem(item) },
                     editContentDescription = "تعديل الغرض",
                     deleteContentDescription = "إزالة من القائمة",
+                    menuTestTag = "item_menu_${item.id}",
                     editTestTag = "edit_item_${item.id}",
                     deleteTestTag = "delete_item_${item.id}",
                     modifier = Modifier

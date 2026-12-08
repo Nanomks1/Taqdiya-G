@@ -19,15 +19,22 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -309,9 +316,9 @@ fun CleanShoppingItemHeaderRow(
 }
 
 /**
- * High-density item row for HomePrepScreen inspired by previews (C) & (D):
- * Right (RTL start): Hollow primary ring (○) + high-contrast item name + soft note pill.
- * Left (RTL end): Compact Edit & Delete icon buttons side-by-side for fast 1-tap access.
+ * Airy Karui-inspired item row for HomePrepScreen:
+ * Right (RTL start): Quiet ring (○) + item name + inline quiet note text (with subtle Pin/Repeat only when active).
+ * Left (RTL end): Single light overflow menu (⋮) for Edit, Pin/Unpin, and Remove.
  */
 @Composable
 fun CompactPrepItemRow(
@@ -319,16 +326,18 @@ fun CompactPrepItemRow(
     itemNote: String,
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
+    onTogglePinClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     isPinned: Boolean = false,
     recurrenceRule: String = "",
     editContentDescription: String = "تعديل الغرض",
     deleteContentDescription: String = "إزالة من القائمة",
+    menuTestTag: String? = null,
     editTestTag: String? = null,
     deleteTestTag: String? = null
 ) {
-    val isDark = LocalIsDarkTheme.current
-    val mutedIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f)
+    var showMenu by remember { mutableStateOf(false) }
+    val mutedIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.56f)
 
     Row(
         modifier = modifier
@@ -337,21 +346,21 @@ fun CompactPrepItemRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Right (RTL start): Ring + Pin indicator + Item Name + Repeat icon + Soft Note Pill
+        // Right (RTL start): Ring + Pin (only when pinned) + Item Name + Repeat (only when active) + Quiet inline note
         Row(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(8.dp)
+                    .size(7.dp)
                     .border(
-                        width = 1.8.dp,
-                        color = MaterialTheme.colorScheme.primary,
+                        width = 1.6.dp,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
                         shape = CircleShape
                     )
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(10.dp))
             if (isPinned) {
                 Icon(
                     imageVector = Icons.Outlined.PushPin,
@@ -363,77 +372,107 @@ fun CompactPrepItemRow(
             }
             Text(
                 text = itemName,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false)
             )
             if (recurrenceRule.isNotBlank()) {
-                Spacer(modifier = Modifier.width(4.dp))
+                Spacer(modifier = Modifier.width(5.dp))
                 Icon(
                     imageVector = Icons.Outlined.Repeat,
-                    contentDescription = "غرض متكرر تلقائياً",
+                    contentDescription = "متكرر",
                     tint = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.size(13.dp)
                 )
             }
             if (itemNote.isNotBlank()) {
-                Spacer(modifier = Modifier.width(6.dp))
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(
-                        alpha = if (isDark) 0.48f else 0.64f
-                    ),
-                    shape = RoundedCornerShape(7.dp)
-                ) {
-                    Text(
-                        text = itemNote,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .widthIn(max = 108.dp)
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
-                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = itemNote,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 120.dp)
+                )
             }
         }
 
         Spacer(modifier = Modifier.width(4.dp))
 
-        // Left (RTL end): Compact Edit & Delete Icon Buttons with 4.dp safe clearance
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
+        // Left (RTL end): Single quiet ⋮ menu icon instead of repeated Edit + Delete icons
+        Box {
             IconButton(
-                onClick = onEditClick,
+                onClick = { showMenu = true },
                 modifier = Modifier
-                    .size(34.dp)
-                    .then(if (editTestTag != null) Modifier.testTag(editTestTag) else Modifier)
+                    .size(36.dp)
+                    .then(if (menuTestTag != null) Modifier.testTag(menuTestTag) else Modifier)
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Edit,
-                    contentDescription = editContentDescription,
+                    imageVector = Icons.Outlined.MoreVert,
+                    contentDescription = "خيارات الغرض",
                     tint = mutedIconColor,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
 
-            IconButton(
-                onClick = onDeleteClick,
-                modifier = Modifier
-                    .size(34.dp)
-                    .then(if (deleteTestTag != null) Modifier.testTag(deleteTestTag) else Modifier)
+            DropdownMenu(
+                expanded = showMenu,
+                onDismissRequest = { showMenu = false }
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.RemoveCircleOutline,
-                    contentDescription = deleteContentDescription,
-                    tint = mutedIconColor,
-                    modifier = Modifier.size(16.dp)
+                DropdownMenuItem(
+                    text = { Text(editContentDescription) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Edit,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    onClick = {
+                        showMenu = false
+                        onEditClick()
+                    },
+                    modifier = if (editTestTag != null) Modifier.testTag(editTestTag) else Modifier
+                )
+                DropdownMenuItem(
+                    text = { Text(if (isPinned) "إلغاء التثبيت" else "تثبيت بالأعلى") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.PushPin,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    onClick = {
+                        showMenu = false
+                        onTogglePinClick()
+                    }
+                )
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = deleteContentDescription,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.RemoveCircleOutline,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    onClick = {
+                        showMenu = false
+                        onDeleteClick()
+                    },
+                    modifier = if (deleteTestTag != null) Modifier.testTag(deleteTestTag) else Modifier
                 )
             }
         }

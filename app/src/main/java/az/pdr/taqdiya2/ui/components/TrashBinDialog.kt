@@ -91,7 +91,7 @@ fun TrashBinDialog(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "تُحفظ العناصر المحذوفة لمدة $retentionDays يوماً قبل الحذف النهائي التلقائي",
+                        text = "الحفظ لمدة $retentionDays يوماً",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -124,16 +124,10 @@ fun TrashBinDialog(
                                 modifier = Modifier.size(40.dp)
                             )
                             Text(
-                                text = "سلة المحذوفات فارغة ونظيفة",
+                                text = "سلة المحذوفات فارغة",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center
-                            )
-                            Text(
-                                text = "أي غرض أو مصروف أو بائع تحذفه سيظهر هنا لمدة $retentionDays يوماً لتتمكن من استرجاعه في أي وقت.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
                             )
                         }

@@ -1,5 +1,6 @@
 package az.pdr.taqdiya2.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Tune
@@ -36,13 +38,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import az.pdr.taqdiya2.ui.theme.LocalIsDarkTheme
 import az.pdr.taqdiya2.ui.theme.ambientCardBorder
-import az.pdr.taqdiya2.ui.theme.ambientCardShadow
-import az.pdr.taqdiya2.ui.theme.heroPrimaryContainerColor
-import az.pdr.taqdiya2.ui.theme.heroPrimaryContentColor
-import az.pdr.taqdiya2.ui.theme.heroPrimaryDarkBorder
 import az.pdr.taqdiya2.ui.theme.tactilePressScale
 import az.pdr.taqdiya2.util.CurrencyFormatter
+import az.pdr.taqdiya2.util.PendingRoundEstimate
 
 @Composable
 fun TopPocketBar(
@@ -53,12 +53,24 @@ fun TopPocketBar(
     purchasedItemsCount: Int = 0,
     privacyMaskAmounts: Boolean = CurrencyFormatter.privacyMaskState,
     showRial: Boolean = CurrencyFormatter.showRialState,
+    showSearchAction: Boolean = false,
+    isSearchActive: Boolean = false,
+    onToggleSearchClick: () -> Unit = {},
+    pendingCostEstimate: PendingRoundEstimate = PendingRoundEstimate(
+        totalEstimatedDirhams = 0.0,
+        pricedItemsCount = 0,
+        totalPendingItemsCount = 0,
+        itemEstimates = emptyMap()
+    ),
+    showPreDepartureEstimate: Boolean = false,
     onTogglePrivacyMask: () -> Unit = {},
     onOpenSettingsClick: () -> Unit = {},
     onEditBudgetClick: () -> Unit,
     onOpenToolsSheetClick: () -> Unit,
     onShareListClick: () -> Unit
 ) {
+    val isDark = LocalIsDarkTheme.current
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.background
@@ -67,9 +79,10 @@ fun TopPocketBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 14.dp, vertical = 4.dp)
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            // Row 1: Compact App Title + Item Count Badge + Compact Action Pills
+            // Row 1: Clean Title + Quiet Count/Progress + Minimal Actions
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -78,7 +91,7 @@ fun TopPocketBar(
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     Text(
                         text = "التقدية",
@@ -101,15 +114,15 @@ fun TopPocketBar(
                         else -> CurrencyFormatter.formatItemsCount(totalMissingItemsCount)
                     }
                     Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.55f else 0.7f),
                         shape = RoundedCornerShape(7.dp),
                         modifier = Modifier.testTag("top_bar_missing_count_badge")
                     ) {
                         Text(
                             text = badgeLabel,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,
@@ -121,57 +134,75 @@ fun TopPocketBar(
                 Spacer(modifier = Modifier.width(6.dp))
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val pillShape = RoundedCornerShape(9.dp)
+                    val actionShape = RoundedCornerShape(9.dp)
+
+                    if (showSearchAction) {
+                        Surface(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .tactilePressScale()
+                                .clip(actionShape)
+                                .clickable(onClick = onToggleSearchClick)
+                                .testTag("top_bar_search_button"),
+                            color = if (isSearchActive) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.42f else 0.45f)
+                            },
+                            shape = actionShape
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Search,
+                                    contentDescription = "بحث وتصفية",
+                                    tint = if (isSearchActive) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+
                     Surface(
                         modifier = Modifier
-                            .heightIn(min = 30.dp)
+                            .size(32.dp)
                             .tactilePressScale()
-                            .clip(pillShape)
+                            .clip(actionShape)
                             .clickable(onClick = onShareListClick)
                             .testTag("share_list_button"),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = ambientCardBorder(),
-                        shape = pillShape
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.42f else 0.45f),
+                        shape = actionShape
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Outlined.Share,
                                 contentDescription = "مشاركة القائمة",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "واتساب",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                softWrap = false
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(15.dp)
                             )
                         }
                     }
 
                     Surface(
                         modifier = Modifier
-                            .heightIn(min = 30.dp)
+                            .heightIn(min = 32.dp)
                             .tactilePressScale()
-                            .clip(pillShape)
+                            .clip(actionShape)
                             .clickable(onClick = onOpenToolsSheetClick)
                             .testTag("open_tools_button"),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = ambientCardBorder(),
-                        shape = pillShape
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.42f else 0.45f),
+                        shape = actionShape
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Tune,
@@ -179,7 +210,6 @@ fun TopPocketBar(
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(14.dp)
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = "الأدوات",
                                 style = MaterialTheme.typography.labelSmall,
@@ -193,20 +223,19 @@ fun TopPocketBar(
 
                     Surface(
                         modifier = Modifier
-                            .size(30.dp)
+                            .size(32.dp)
                             .tactilePressScale()
-                            .clip(pillShape)
+                            .clip(actionShape)
                             .clickable(onClick = onOpenSettingsClick)
                             .testTag("open_settings_button"),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = ambientCardBorder(),
-                        shape = pillShape
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.42f else 0.45f),
+                        shape = actionShape
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Outlined.Settings,
-                                contentDescription = "الإعدادات والخصوصية",
-                                tint = MaterialTheme.colorScheme.primary,
+                                contentDescription = "الإعدادات",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(15.dp)
                             )
                         }
@@ -214,73 +243,97 @@ fun TopPocketBar(
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
-
-            // Slim Pocket Hero Strip ("الباقي في الجيب الآن") — concentric 15.dp = 9.dp inner + 6.dp pad
-            val heroShape = RoundedCornerShape(15.dp)
-            val heroContainer = heroPrimaryContainerColor()
-            val heroContent = heroPrimaryContentColor()
+            // Row 2: Calm Integrated Pocket & Pre-Departure Estimate Strip
             val isPocketUnset = initialPocketDirhams <= 0.0 && totalActualSpentDirhams <= 0.0
+            val projectedTotal = CurrencyFormatter.roundMoney(
+                totalActualSpentDirhams + pendingCostEstimate.totalEstimatedDirhams
+            )
+            val overBudgetBy = if (initialPocketDirhams > 0.0 && pendingCostEstimate.hasAnyEstimate) {
+                CurrencyFormatter.roundMoney(projectedTotal - initialPocketDirhams)
+            } else {
+                0.0
+            }
+            val isEstimateOverPocket = showPreDepartureEstimate && pendingCostEstimate.hasAnyEstimate && overBudgetBy > 0.5
+            val stripShape = RoundedCornerShape(12.dp)
 
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .tactilePressScale(targetScale = 0.985f)
-                    .ambientCardShadow(shape = heroShape, elevation = 4.dp)
-                    .clip(heroShape)
+                    .tactilePressScale(targetScale = 0.99f)
+                    .clip(stripShape)
                     .clickable(onClick = onEditBudgetClick)
                     .testTag("edit_pocket_budget_button"),
-                color = heroContainer,
-                border = heroPrimaryDarkBorder(),
-                shape = heroShape
+                color = if (isEstimateOverPocket) {
+                    MaterialTheme.colorScheme.errorContainer.copy(alpha = if (isDark) 0.55f else 0.72f)
+                } else {
+                    MaterialTheme.colorScheme.surface
+                },
+                border = if (isEstimateOverPocket) {
+                    BorderStroke(0.8.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f))
+                } else {
+                    ambientCardBorder()
+                },
+                shape = stripShape
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Right side (RTL start): Compact Wallet Icon + Label + Dirham & Rial amounts
                     Row(
                         modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(30.dp)
-                                .clip(RoundedCornerShape(9.dp))
-                                .background(heroContent.copy(alpha = 0.16f)),
+                                .size(28.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(
+                                    if (isEstimateOverPocket) {
+                                        MaterialTheme.colorScheme.error.copy(alpha = 0.14f)
+                                    } else {
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+                                    }
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.AccountBalanceWallet,
                                 contentDescription = "ميزانية الجيب",
-                                tint = heroContent,
-                                modifier = Modifier.size(17.dp)
+                                tint = if (isEstimateOverPocket) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
+                                modifier = Modifier.size(16.dp)
                             )
                         }
 
                         Spacer(modifier = Modifier.width(8.dp))
 
                         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text(
-                                text = when {
-                                    privacyMaskAmounts -> "الباقي في الجيب (مخفي)"
-                                    isPocketUnset -> "مبلغ الجيب"
-                                    else -> "الباقي في الجيب الآن"
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = heroContent.copy(alpha = 0.94f),
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
+                                val pocketTitle = when {
+                                    privacyMaskAmounts -> "الجيب (مخفي):"
+                                    isPocketUnset -> "مبلغ الجيب:"
+                                    else -> "الباقي:"
+                                }
+                                Text(
+                                    text = pocketTitle,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (isEstimateOverPocket) {
+                                        MaterialTheme.colorScheme.onErrorContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                                 Text(
                                     text = if (isPocketUnset && !privacyMaskAmounts) {
                                         "0 درهم"
@@ -288,49 +341,74 @@ fun TopPocketBar(
                                         CurrencyFormatter.formatPocketDirhams(remainingPocketDirhams)
                                     },
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = heroContent,
+                                    color = if (isEstimateOverPocket) {
+                                        MaterialTheme.colorScheme.onErrorContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.primary
+                                    },
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     softWrap = false
                                 )
-
                                 if (showRial && (!isPocketUnset || privacyMaskAmounts)) {
-                                    Surface(
-                                        color = heroContent.copy(alpha = 0.18f),
-                                        shape = RoundedCornerShape(7.dp)
-                                    ) {
-                                        Text(
-                                            text = CurrencyFormatter.formatPocketRials(remainingPocketDirhams),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = heroContent,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                                        )
-                                    }
+                                    Text(
+                                        text = "(${CurrencyFormatter.formatPocketRials(remainingPocketDirhams)})",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isEstimateOverPocket) {
+                                            MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f)
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
+                            }
+
+                            if (showPreDepartureEstimate && pendingCostEstimate.hasAnyEstimate) {
+                                val countNote = if (pendingCostEstimate.isPartial) {
+                                    " (${pendingCostEstimate.pricedItemsCount}/${pendingCostEstimate.totalPendingItemsCount})"
+                                } else {
+                                    ""
+                                }
+                                val overNote = if (isEstimateOverPocket) {
+                                    " • يفوق بـ ${CurrencyFormatter.formatDirhams(overBudgetBy)}"
+                                } else {
+                                    ""
+                                }
+                                Text(
+                                    text = "تقدير النواقص: ~${CurrencyFormatter.formatDirhams(pendingCostEstimate.totalEstimatedDirhams)}$countNote$overNote",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isEstimateOverPocket) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    fontWeight = if (isEstimateOverPocket) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("pending_cost_estimate_strip")
+                                )
                             }
                         }
                     }
 
                     Spacer(modifier = Modifier.width(6.dp))
 
-                    // Left side (RTL end): Privacy Eye + Set/Edit Budget Action
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(30.dp)
                                 .tactilePressScale()
-                                .clip(RoundedCornerShape(9.dp))
+                                .clip(RoundedCornerShape(8.dp))
                                 .background(
                                     if (privacyMaskAmounts) {
-                                        MaterialTheme.colorScheme.secondary
+                                        MaterialTheme.colorScheme.secondaryContainer
                                     } else {
-                                        heroContent.copy(alpha = 0.18f)
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.45f else 0.5f)
                                     }
                                 )
                                 .clickable(onClick = onTogglePrivacyMask)
@@ -339,46 +417,31 @@ fun TopPocketBar(
                         ) {
                             Icon(
                                 imageVector = if (privacyMaskAmounts) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                contentDescription = if (privacyMaskAmounts) "إظهار المبالغ" else "إخفاء المبالغ بعين الخصوصية",
+                                contentDescription = if (privacyMaskAmounts) "إظهار المبالغ" else "إخفاء المبالغ",
                                 tint = if (privacyMaskAmounts) {
-                                    MaterialTheme.colorScheme.onSecondary
+                                    MaterialTheme.colorScheme.onSecondaryContainer
                                 } else {
-                                    heroContent
+                                    MaterialTheme.colorScheme.onSurfaceVariant
                                 },
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                         }
 
-                        if (isPocketUnset && !privacyMaskAmounts) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.secondary,
-                                shape = RoundedCornerShape(9.dp)
-                            ) {
-                                Text(
-                                    text = "حدد المبلغ",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSecondary,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
-                                )
-                            }
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .clip(RoundedCornerShape(9.dp))
-                                    .background(heroContent.copy(alpha = 0.16f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Edit,
-                                    contentDescription = "تعديل ميزانية الجيب",
-                                    tint = heroContent,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                            }
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.45f else 0.5f)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Edit,
+                                contentDescription = "تعديل مبلغ الجيب",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
                         }
                     }
                 }
@@ -386,7 +449,7 @@ fun TopPocketBar(
         }
     }
     HorizontalDivider(
-        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.36f),
+        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
         thickness = 0.6.dp
     )
 }

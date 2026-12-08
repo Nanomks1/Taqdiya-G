@@ -139,31 +139,17 @@ fun PassingExpenseSheet(
                         )
                     }
                     Spacer(modifier = Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            text = "+ مصروف عابر خارج البائعين",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "سجّل خبز، طاكسي، كيس، أو أي مصروف سريع ليُخصم من جيبك فوراً",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    Text(
+                        text = "مصروف عابر",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Outlined.Close, contentDescription = "إغلاق")
                 }
             }
-
-            // 2. Quick 1-Tap Category Chips
-            Text(
-                text = "اختر نوع المصروف بلمسة واحدة:",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
-            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

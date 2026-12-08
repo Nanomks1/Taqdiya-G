@@ -172,9 +172,7 @@ fun AtVendorScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .ambientCardShadow(shape = emptyShape, elevation = 6.dp),
+                modifier = Modifier.fillMaxWidth(),
                 color = MaterialTheme.colorScheme.surface,
                 border = ambientCardBorder(),
                 shape = emptyShape
@@ -201,16 +199,10 @@ fun AtVendorScreen(
                     }
                     Spacer(modifier = Modifier.height(14.dp))
                     Text(
-                        text = "لا توجد أغراض مسجلة للتسوق بعد",
+                        text = "لا توجد أغراض للتسوق بعد",
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "سجّل النواقص أولاً من شاشة التحضير في البيت أو افتح لوحة الإضافة اللمسية الآن ليظهر لك البائعون وأغراضهم هنا.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(18.dp))
                     Button(
@@ -227,7 +219,7 @@ fun AtVendorScreen(
                     ) {
                         Icon(Icons.Outlined.Add, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("فتح لوحة الإضافة السريعة باللمس", style = MaterialTheme.typography.titleMedium)
+                        Text("إضافة سريعة", style = MaterialTheme.typography.titleMedium)
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     Button(
@@ -243,7 +235,7 @@ fun AtVendorScreen(
                     ) {
                         Icon(Icons.Outlined.ReceiptLong, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("+ تسجيل مصروف عابر (خبز، طاكسي…)", style = MaterialTheme.typography.labelLarge)
+                        Text("+ مصروف عابر", style = MaterialTheme.typography.labelLarge)
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     Button(
@@ -480,13 +472,6 @@ fun AtVendorScreen(
                             modifier = Modifier
                                 .heightIn(min = 36.dp)
                                 .tactilePressScale()
-                                .then(
-                                    if (isSelected) {
-                                        Modifier.ambientCardShadow(shape = pillShape, elevation = 3.dp)
-                                    } else {
-                                        Modifier
-                                    }
-                                )
                                 .clip(pillShape)
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -684,9 +669,7 @@ fun AtVendorScreen(
                     item(key = "vendor_unified_waiting_card_${pageVendor.id}") {
                         val cardShape = RoundedCornerShape(18.dp)
                         Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .ambientCardShadow(shape = cardShape, elevation = 4.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             color = MaterialTheme.colorScheme.surface,
                             border = ambientCardBorder(),
                             shape = cardShape
@@ -875,9 +858,7 @@ fun AtVendorScreen(
                         item(key = "vendor_unified_purchased_card_${pageVendor.id}") {
                             val purchasedShape = RoundedCornerShape(18.dp)
                             Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .ambientCardShadow(shape = purchasedShape, elevation = 4.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 color = MaterialTheme.colorScheme.surface,
                                 border = ambientCardBorder(),
                                 shape = purchasedShape

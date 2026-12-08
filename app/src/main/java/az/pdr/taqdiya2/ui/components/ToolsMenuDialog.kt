@@ -59,8 +59,8 @@ fun ToolsMenuDialog(
         containerColor = MaterialTheme.colorScheme.background,
         title = {
             Text(
-                text = "أدوات الكناش والإدارة",
-                style = MaterialTheme.typography.headlineSmall,
+                text = "الأدوات",
+                style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold
             )
@@ -72,52 +72,8 @@ fun ToolsMenuDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = "أدوات التقدية والسوق",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold
-                )
-
                 ToolMenuItemCard(
-                    title = "كناش الأثمنة ومؤشر الغلاء والرخاء",
-                    subtitle = "تاريخ أثمنة السلع، مقارنة الرخاء والغلاء، وإضافة سعر يدوي",
-                    icon = Icons.Outlined.QueryStats,
-                    iconTint = MaterialTheme.colorScheme.tertiary,
-                    testTag = "menu_open_price_tracker_card",
-                    onClick = onOpenPriceTracker
-                )
-
-                ToolMenuItemCard(
-                    title = "إعدادات السوق وحاسبة «احسب الثمن»",
-                    subtitle = "ربط المقادير بالتبويبات الثلاثة، إضافة وحذف الوحدات، وخيارات الحاسبة",
-                    icon = Icons.Outlined.Calculate,
-                    iconTint = MaterialTheme.colorScheme.primary,
-                    testTag = "menu_open_market_calculator_settings_card",
-                    onClick = onOpenMarketCalculatorSettings
-                )
-
-                ToolMenuItemCard(
-                    title = "+ تسجيل مصروف عابر",
-                    subtitle = "خبز، طاكسي، أكياس، أو أي مصروف سريع خارج البائعين",
-                    icon = Icons.Outlined.ReceiptLong,
-                    iconTint = MaterialTheme.colorScheme.secondary,
-                    testTag = "menu_open_passing_expense_card",
-                    onClick = onOpenPassingExpense
-                )
-
-                ToolMenuItemCard(
-                    title = "قاموس الأغراض ودمج الأسماء",
-                    subtitle = "إعادة تسمية السلع أو دمج اسمين (مثل لوبيا ولوبيا بيضاء)",
-                    icon = Icons.Outlined.MenuBook,
-                    iconTint = MaterialTheme.colorScheme.secondary,
-                    testTag = "menu_open_dictionary_card",
-                    onClick = onOpenDictionary
-                )
-
-                ToolMenuItemCard(
-                    title = "إدارة قائمة البائعين",
-                    subtitle = "إضافة بائع جديد، تعديل الأسماء، أو تغيير الترتيب العام",
+                    title = "إدارة البائعين",
                     icon = Icons.Outlined.Storefront,
                     iconTint = MaterialTheme.colorScheme.primary,
                     testTag = "menu_open_vendors_card",
@@ -125,25 +81,47 @@ fun ToolsMenuDialog(
                 )
 
                 ToolMenuItemCard(
-                    title = "مشاركة واستيراد القائمة (واتساب)",
-                    subtitle = "إرسال قائمة النواقص أو لصق قائمة جاهزة لإضافتها",
+                    title = "قاموس الأغراض",
+                    icon = Icons.Outlined.MenuBook,
+                    iconTint = MaterialTheme.colorScheme.secondary,
+                    testTag = "menu_open_dictionary_card",
+                    onClick = onOpenDictionary
+                )
+
+                ToolMenuItemCard(
+                    title = "كناش الأثمنة",
+                    icon = Icons.Outlined.QueryStats,
+                    iconTint = MaterialTheme.colorScheme.tertiary,
+                    testTag = "menu_open_price_tracker_card",
+                    onClick = onOpenPriceTracker
+                )
+
+                ToolMenuItemCard(
+                    title = "مشاركة واستيراد (واتساب)",
                     icon = Icons.Outlined.Share,
                     iconTint = MaterialTheme.colorScheme.tertiary,
                     testTag = "menu_open_share_card",
                     onClick = onOpenShare
                 )
 
-                Text(
-                    text = "النظام والحفظ",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 4.dp)
+                ToolMenuItemCard(
+                    title = "مصروف عابر",
+                    icon = Icons.Outlined.ReceiptLong,
+                    iconTint = MaterialTheme.colorScheme.secondary,
+                    testTag = "menu_open_passing_expense_card",
+                    onClick = onOpenPassingExpense
+                )
+
+                ToolMenuItemCard(
+                    title = "إعدادات السوق والحاسبة",
+                    icon = Icons.Outlined.Calculate,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    testTag = "menu_open_market_calculator_settings_card",
+                    onClick = onOpenMarketCalculatorSettings
                 )
 
                 ToolMenuItemCard(
                     title = "سلة المحذوفات ($totalTrashCount)",
-                    subtitle = "استرجاع الأغراض والمصاريف والبائعين المحذوفين خلال $trashRetentionDays يوماً",
                     icon = Icons.Outlined.DeleteSweep,
                     iconTint = MaterialTheme.colorScheme.error,
                     testTag = "menu_open_trash_bin_card",
@@ -151,21 +129,19 @@ fun ToolsMenuDialog(
                 )
 
                 ToolMenuItemCard(
-                    title = "الإعدادات الشاملة والمظهر والخصوصية",
-                    subtitle = "المظهر والخطوط، السوق والحاسبة، قواعد الجولة، والرمز السري",
-                    icon = Icons.Outlined.Settings,
-                    iconTint = MaterialTheme.colorScheme.primary,
-                    testTag = "menu_open_settings_card",
-                    onClick = onOpenSettings
-                )
-
-                ToolMenuItemCard(
-                    title = "النسخ الاحتياطي الشامل وودجت الشاشة",
-                    subtitle = "حفظ واسترجاع كامل الكناش (JSON) وتثبيت ودجت الشاشة الرئيسية",
+                    title = "النسخ الاحتياطي والويدجت",
                     icon = Icons.Outlined.Backup,
                     iconTint = MaterialTheme.colorScheme.secondary,
                     testTag = "menu_open_backup_restore_card",
                     onClick = onOpenBackupRestore
+                )
+
+                ToolMenuItemCard(
+                    title = "الإعدادات الشاملة",
+                    icon = Icons.Outlined.Settings,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    testTag = "menu_open_settings_card",
+                    onClick = onOpenSettings
                 )
             }
         },
@@ -181,13 +157,13 @@ fun ToolsMenuDialog(
 @Composable
 private fun ToolMenuItemCard(
     title: String,
-    subtitle: String,
     icon: ImageVector,
     iconTint: Color,
     testTag: String,
+    subtitle: String = "",
     onClick: () -> Unit
 ) {
-    val cardShape = RoundedCornerShape(14.dp)
+    val cardShape = RoundedCornerShape(12.dp)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -199,27 +175,29 @@ private fun ToolMenuItemCard(
         shape = cardShape
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = iconTint,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(21.dp)
             )
             Spacer(modifier = Modifier.width(10.dp))
             Column {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }

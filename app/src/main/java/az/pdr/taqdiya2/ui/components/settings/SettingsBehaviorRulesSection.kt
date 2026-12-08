@@ -58,15 +58,15 @@ fun SettingsBehaviorRulesSectionContent(
     // 1. Currency & HomePrep Display
     SettingsSwitchRow(
         title = "إظهار الريال بجانب الدرهم",
-        subtitle = "تحويل تلقائي (1 درهم = 20 ريال) في الجيب وبطاقات السلع",
+        subtitle = "1 درهم = 20 ريال",
         checked = settings.showRial,
         onToggle = callbacks.onToggleShowRial,
         testTag = "toggle_show_rial_card"
     )
 
     SettingsSwitchRow(
-        title = "إظهار شريط تقدير تكلفة النواقص قبل الخروج",
-        subtitle = "عرض مجموع الأثمنة التقديرية للنواقص أعلى شاشة التحضير",
+        title = "تقدير تكلفة النواقص قبل الخروج",
+        subtitle = "",
         checked = settings.showPreDepartureEstimateStrip,
         onToggle = callbacks.onToggleShowPreDepartureEstimateStrip,
         testTag = "toggle_show_pre_departure_estimate"
@@ -74,7 +74,7 @@ fun SettingsBehaviorRulesSectionContent(
 
     SettingsSwitchRow(
         title = "إشعار الإضافة السريعة من شريط الهاتف",
-        subtitle = "إشعار خفيف دائم يفتح الإضافة بلمسة واحدة (متاح أيضاً في لوحة التحكم السريع)",
+        subtitle = "",
         checked = settings.quickCaptureNotificationEnabled,
         onToggle = {
             if (settings.quickCaptureNotificationEnabled) {
@@ -130,7 +130,7 @@ fun SettingsBehaviorRulesSectionContent(
     ) {
         SettingsOptionTile(
             title = "التحضير",
-            subtitle = "دائماً",
+            subtitle = "",
             icon = Icons.Outlined.Home,
             selected = settings.startupTabMode == "PREP",
             onClick = { callbacks.onUpdateStartupTabMode("PREP") },
@@ -140,7 +140,7 @@ fun SettingsBehaviorRulesSectionContent(
         )
         SettingsOptionTile(
             title = "عند البائع",
-            subtitle = "للسوق فوراً",
+            subtitle = "",
             icon = Icons.Outlined.Scale,
             selected = settings.startupTabMode == "MARKET",
             onClick = { callbacks.onUpdateStartupTabMode("MARKET") },
@@ -150,7 +150,7 @@ fun SettingsBehaviorRulesSectionContent(
         )
         SettingsOptionTile(
             title = "آخر شاشة",
-            subtitle = "تذكر تلقائي",
+            subtitle = "",
             icon = Icons.Outlined.History,
             selected = settings.startupTabMode == "REMEMBER_LAST",
             onClick = { callbacks.onUpdateStartupTabMode("REMEMBER_LAST") },
@@ -170,10 +170,10 @@ fun SettingsBehaviorRulesSectionContent(
         )
     }
     SettingsMoneyPresetEditor(
-        title = "اختصارات ميزانية الجيب السريعة:",
-        subtitle = "تظهر في نافذة تحديد الجيب وإنهاء الجولة لتعبئة المبلغ بضغطة",
+        title = "اختصارات ميزانية الجيب:",
+        subtitle = "",
         presets = pocketPresets,
-        inputPlaceholder = "مثلاً 250 أو 1000",
+        inputPlaceholder = "أضف مبلغاً...",
         onAddPreset = { callbacks.onAddMoneyPreset("POCKET", it) },
         onRemovePreset = { callbacks.onRemoveMoneyPreset("POCKET", it) },
         onResetToDefaults = { callbacks.onResetMoneyPresetsToDefault("POCKET") },
@@ -249,22 +249,22 @@ fun SettingsBehaviorRulesSectionContent(
     }
 
     SettingsSwitchRow(
-        title = "إضافة اليوم والتاريخ تلقائياً لاسم الجولة",
-        subtitle = "يُقترح اسم مثل «تقدية الخميس 03/12» عند بدء جولة جديدة",
+        title = "إضافة اليوم والتاريخ لاسم الجولة",
+        subtitle = "",
         checked = settings.autoDateRoundTitle,
         onToggle = callbacks.onToggleAutoDateRoundTitle,
         testTag = "toggle_auto_date_round_title"
     )
     SettingsSwitchRow(
         title = "ترحيل النواقص غير المشتراة افتراضياً",
-        subtitle = "تفعيل خيار نقل السلع المتبقية تلقائياً في نافذة إنهاء الجولة",
+        subtitle = "",
         checked = settings.defaultRolloverUnpurchased,
         onToggle = callbacks.onToggleDefaultRolloverUnpurchased,
         testTag = "toggle_default_rollover_unpurchased"
     )
     SettingsSwitchRow(
         title = "اقتراح الباقي في الجيب للجولة القادمة",
-        subtitle = "تعبئة المتبقي في الجيب تلقائياً كرصيد مبدئي عند إنهاء الجولة",
+        subtitle = "",
         checked = settings.autoCarryoverLeftoverPocket,
         onToggle = callbacks.onToggleAutoCarryoverLeftoverPocket,
         testTag = "toggle_auto_carryover_pocket"
@@ -281,7 +281,7 @@ fun SettingsBehaviorRulesSectionContent(
     )
     SettingsSwitchRow(
         title = "تضمين الأثمنة التقديرية في نص المشاركة",
-        subtitle = "إظهار الثمن التقديري بجانب كل غرض والمجموع التقديري أسفل القائمة",
+        subtitle = "",
         checked = settings.shareIncludeEstimatedPrices,
         onToggle = callbacks.onToggleShareIncludeEstimatedPrices,
         testTag = "toggle_share_include_estimated_prices"

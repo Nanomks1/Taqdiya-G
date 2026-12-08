@@ -144,9 +144,7 @@ fun PocketAuditScreen(
                 color = MaterialTheme.colorScheme.surface,
                 shape = cardShape,
                 border = ambientCardBorder(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .ambientCardShadow(shape = cardShape, elevation = 4.dp)
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
@@ -156,21 +154,13 @@ fun PocketAuditScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "المصاريف العابرة (${uiState.passingExpenses.size})",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "خبز، طاكسي، أكياس، أو أي مصروف خارج البائعين",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        Text(
+                            text = "المصاريف العابرة (${uiState.passingExpenses.size})",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
 
                         Spacer(modifier = Modifier.width(8.dp))
 
@@ -204,7 +194,7 @@ fun PocketAuditScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "لا توجد مصاريف عابرة مسجلة في هذه الجولة بعد.",
+                                text = "لا توجد مصاريف عابرة بعد.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -292,9 +282,7 @@ fun PocketAuditScreen(
             item(key = "vendor_breakdown_card") {
                 val vendorCardShape = RoundedCornerShape(18.dp)
                 Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .ambientCardShadow(shape = vendorCardShape, elevation = 5.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     color = MaterialTheme.colorScheme.surface,
                     border = ambientCardBorder(),
                     shape = vendorCardShape
@@ -530,9 +518,7 @@ fun PocketAuditScreen(
         item(key = "archived_rounds_card") {
             val archiveCardShape = RoundedCornerShape(18.dp)
             Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .ambientCardShadow(shape = archiveCardShape, elevation = 4.dp),
+                modifier = Modifier.fillMaxWidth(),
                 color = MaterialTheme.colorScheme.surface,
                 border = ambientCardBorder(),
                 shape = archiveCardShape
@@ -571,7 +557,7 @@ fun PocketAuditScreen(
 
                     if (uiState.archivedRounds.isEmpty()) {
                         Text(
-                            text = "لا توجد جولات مؤرشفة بعد. عند الانتهاء من التقدية والعودة للبيت، اضغط على «إنهاء الجولة وحفظها في الأرشيف» ليُحفظ سجل تقديتك هنا.",
+                            text = "لا توجد جولات مؤرشفة بعد.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp)

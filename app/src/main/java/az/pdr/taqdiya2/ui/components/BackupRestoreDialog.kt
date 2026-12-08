@@ -149,19 +149,12 @@ fun BackupRestoreDialog(
             .padding(vertical = 18.dp),
         containerColor = MaterialTheme.colorScheme.background,
         title = {
-            Column {
-                Text(
-                    text = "النسخ الاحتياطي الشامل وودجت الشاشة",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "حفظ واسترجاع كامل بيانات الكناش (JSON) وإدارة ودجت الشاشة الرئيسية",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Text(
+                text = "النسخ الاحتياطي وودجت الشاشة",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
+            )
         },
         text = {
             Column(
@@ -301,11 +294,6 @@ fun BackupRestoreDialog(
                                 }
                             }
                         } else {
-                            Text(
-                                text = "يتم حفظ نسخة تلقائية داخل الهاتف مع كل عملية شراء أو تعديل.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                             OutlinedButton(
                                 onClick = {
                                     scope.launch {
@@ -427,19 +415,12 @@ fun BackupRestoreDialog(
                                 )
                             }
                             Spacer(modifier = Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = "1. إنشاء وحفظ نسخة احتياطية (تصدير)",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "احفظ ملف النسخة في هاتفك أو أرسلها لنفسك",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                            Text(
+                                text = "1. تصدير نسخة احتياطية",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
 
                         Button(
@@ -565,19 +546,12 @@ fun BackupRestoreDialog(
                                 )
                             }
                             Spacer(modifier = Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = "2. استرجاع نسخة احتياطية سابقة (استيراد)",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "اختر ملفاً محفوظاً في هاتفك أو الصق كود النسخة",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                            Text(
+                                text = "2. استرجاع نسخة احتياطية",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
 
                         Button(
@@ -716,19 +690,12 @@ fun BackupRestoreDialog(
                                 )
                             }
                             Spacer(modifier = Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = "3. ودجتات الشاشة الرئيسية للهاتف",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "اختر الودجت المناسب لشاشتك: القائمة التفاعلية، الجيب المصغّر، الاختصارات، أو صرف البائعين",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                            Text(
+                                text = "3. ودجتات الشاشة الرئيسية",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
 
                         // Widget background opacity customization (Karui-inspired)
@@ -801,29 +768,13 @@ fun BackupRestoreDialog(
                         }
 
                         val widgetOptions = listOf(
-                            Triple(
-                                "الجيب والنواقص التفاعلية (4×3)",
-                                "قائمة نواقص قابلة للتمرير، ميزانية الجيب، + غرض وعين الخصوصية",
-                                TaqdiyaWidgetProvider::class.java
-                            ),
-                            Triple(
-                                "الجيب المصغّر والخصوصية (2×2)",
-                                "الباقي بالدرهم والريال، شريط الميزانية وزر مصروف عابر",
-                                TaqdiyaPocketWidgetProvider::class.java
-                            ),
-                            Triple(
-                                "الاختصارات والقاموس السريع (4×2)",
-                                "أزرار سريعة وأكثر 4 أغراض طلباً بلمسة واحدة",
-                                TaqdiyaQuickActionsWidgetProvider::class.java
-                            ),
-                            Triple(
-                                "صرف ومستحقات البائعين (4×2)",
-                                "تذكير فوري بـ (بقا ليا عندو) و(بقا ليه عندي)",
-                                TaqdiyaVendorBalanceWidgetProvider::class.java
-                            )
+                            "الجيب والنواقص (4×3)" to TaqdiyaWidgetProvider::class.java,
+                            "الجيب المصغّر (2×2)" to TaqdiyaPocketWidgetProvider::class.java,
+                            "الاختصارات السريعة (4×2)" to TaqdiyaQuickActionsWidgetProvider::class.java,
+                            "صرف البائعين (4×2)" to TaqdiyaVendorBalanceWidgetProvider::class.java
                         )
 
-                        widgetOptions.forEachIndexed { idx, (title, subtitle, providerClass) ->
+                        widgetOptions.forEachIndexed { idx, (title, providerClass) ->
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
@@ -836,19 +787,13 @@ fun BackupRestoreDialog(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = title,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            text = subtitle,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
+                                    Text(
+                                        text = title,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.weight(1f)
+                                    )
                                     Button(
                                         onClick = {
                                             val appWidgetManager = AppWidgetManager.getInstance(context)

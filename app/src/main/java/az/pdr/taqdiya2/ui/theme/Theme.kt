@@ -82,19 +82,20 @@ fun Modifier.ambientCardShadow(
 ): Modifier {
     val isDark = LocalIsDarkTheme.current
     val primary = MaterialTheme.colorScheme.primary
+    val calmElevation = if (isDark) (elevation * 0.55f) else (elevation * 0.35f)
     return if (isDark) {
         this.shadow(
-            elevation = elevation,
+            elevation = calmElevation,
             shape = shape,
-            ambientColor = Color.Black.copy(alpha = 0.40f),
-            spotColor = Color.Black.copy(alpha = 0.40f)
+            ambientColor = Color.Black.copy(alpha = 0.28f),
+            spotColor = Color.Black.copy(alpha = 0.28f)
         )
     } else {
         this.shadow(
-            elevation = elevation,
+            elevation = calmElevation,
             shape = shape,
-            ambientColor = primary.copy(alpha = 0.14f),
-            spotColor = primary.copy(alpha = 0.12f)
+            ambientColor = primary.copy(alpha = 0.08f),
+            spotColor = primary.copy(alpha = 0.06f)
         )
     }
 }
@@ -103,9 +104,9 @@ fun Modifier.ambientCardShadow(
 fun ambientCardBorder(): BorderStroke {
     val isDark = LocalIsDarkTheme.current
     return if (isDark) {
-        BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+        BorderStroke(0.65.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
     } else {
-        BorderStroke(0.6.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.36f))
+        BorderStroke(0.6.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.50f))
     }
 }
 

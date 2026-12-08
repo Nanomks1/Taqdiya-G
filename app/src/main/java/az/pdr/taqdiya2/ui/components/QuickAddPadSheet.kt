@@ -375,29 +375,15 @@ fun QuickAddPadSheet(
             if (!isTypingMode) {
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // 3. Balanced Tactile Item Grid
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "سلع ${currentVendor?.name ?: "البائع"}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = "اضغط للإضافة أو الإزالة",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
+                Text(
+                    text = "سلع ${currentVendor?.name ?: "البائع"}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 Spacer(modifier = Modifier.height(7.dp))
 
@@ -781,7 +767,7 @@ fun QuickAddPadSheet(
                                     OutlinedTextField(
                                         value = newCustomUnitText,
                                         onValueChange = { newCustomUnitText = it },
-                                        placeholder = { Text("قرعة كبيرة، نص باكية...", maxLines = 1) },
+                                        placeholder = { Text("مقدار خاص...", maxLines = 1) },
                                         singleLine = true,
                                         shape = RoundedCornerShape(10.dp),
                                         colors = fieldColors,

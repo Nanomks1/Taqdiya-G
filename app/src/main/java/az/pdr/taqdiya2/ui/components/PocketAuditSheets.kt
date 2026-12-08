@@ -137,9 +137,7 @@ fun PocketLedgerSummaryCard(
     val summaryShape = RoundedCornerShape(18.dp)
 
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .ambientCardShadow(shape = summaryShape, elevation = 5.dp),
+        modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surface,
         border = ambientCardBorder(),
         shape = summaryShape
@@ -505,19 +503,13 @@ fun FinishRoundSheet(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "ترحيل النواقص المتبقية (${CurrencyFormatter.formatItemsCount(waitingItemsCount)})",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "نقل الأغراض التي لم تشترِها اليوم تلقائياً إلى الجولة الجديدة",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
-                            )
-                        }
+                        Text(
+                            text = "ترحيل النواقص المتبقية (${CurrencyFormatter.formatItemsCount(waitingItemsCount)})",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
                         Switch(
                             checked = rolloverWaitingItems,
                             onCheckedChange = { rolloverWaitingItems = it }

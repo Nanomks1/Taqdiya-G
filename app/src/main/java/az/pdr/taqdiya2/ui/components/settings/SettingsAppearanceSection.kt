@@ -65,8 +65,8 @@ fun SettingsAppearanceSectionContent(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         SettingsOptionTile(
-            title = "نهاري ساطع",
-            subtitle = "واضح تحت الشمس",
+            title = "نهاري",
+            subtitle = "",
             icon = Icons.Outlined.LightMode,
             selected = settings.themeMode == "LIGHT",
             onClick = { callbacks.onUpdateThemeMode("LIGHT") },
@@ -75,8 +75,8 @@ fun SettingsAppearanceSectionContent(
                 .testTag("theme_mode_light_button")
         )
         SettingsOptionTile(
-            title = "ليلي مريح",
-            subtitle = "هادئ للعين بالليل",
+            title = "ليلي",
+            subtitle = "",
             icon = Icons.Outlined.DarkMode,
             selected = settings.themeMode == "DARK",
             onClick = { callbacks.onUpdateThemeMode("DARK") },
@@ -86,7 +86,7 @@ fun SettingsAppearanceSectionContent(
         )
         SettingsOptionTile(
             title = "تلقائي",
-            subtitle = "حسب الهاتف",
+            subtitle = "",
             icon = Icons.Outlined.BrightnessAuto,
             selected = settings.themeMode == "SYSTEM",
             onClick = { callbacks.onUpdateThemeMode("SYSTEM") },
@@ -522,8 +522,8 @@ fun SettingsAppearanceSectionContent(
 
     // 6. Haptic feedback toggle
     SettingsSwitchRow(
-        title = "اهتزاز اللمس (Haptic Feedback)",
-        subtitle = "اهتزاز خفيف عند لمس الأزرار ولوحة الأرقام في الحاسبة",
+        title = "اهتزاز اللمس",
+        subtitle = "",
         checked = settings.hapticFeedbackEnabled,
         onToggle = callbacks.onToggleHapticFeedbackEnabled,
         testTag = "toggle_haptic_feedback"

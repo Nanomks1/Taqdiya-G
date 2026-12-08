@@ -180,7 +180,7 @@ fun DictionaryDialog(
                         OutlinedTextField(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
-                            placeholder = { Text("ابحث بمرونة (مثال: اتاي، أتاي، جافيل…)") },
+                            placeholder = { Text("بحث في القاموس...") },
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Outlined.Search,
@@ -338,15 +338,10 @@ fun DictionaryDialog(
                             Spacer(modifier = Modifier.height(10.dp))
 
                             Text(
-                                text = "البائعون المخصصون لهذه السلعة (يمكنك اختيار بائع واحد أو عدة بائعين معاً):",
+                                text = "البائعون:",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "ستظهر السلعة في لوحة الإضافة السريعة عند كل بائع تحدده هنا.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
 
                             Spacer(modifier = Modifier.height(8.dp))
@@ -439,16 +434,10 @@ fun DictionaryDialog(
 
                     DictDialogMode.MERGE -> {
                         Text(
-                            text = "دمج اسمين لسلعة واحدة (مثل «لوبيا» و«لوبيا بيضاء»)",
+                            text = "دمج اسمين لسلعة واحدة",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "اختر الاسم القديم المراد دمجه، ثم اختر الاسم المعتمد الذي سيبقى في القاموس وتتوحد تحته جميع السجلات:",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
                         Spacer(modifier = Modifier.height(10.dp))

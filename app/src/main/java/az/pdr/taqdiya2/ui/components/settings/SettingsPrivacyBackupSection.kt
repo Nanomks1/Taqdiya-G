@@ -106,11 +106,6 @@ fun SettingsPrivacyBackupSectionContent(
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold
                         )
-                        Text(
-                            text = "إخفاء الرصيد والمصاريف عن أعين المتطفلين في السوق",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
                 Switch(
@@ -153,9 +148,8 @@ fun SettingsPrivacyBackupSectionContent(
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
                             text = "المبالغ كلها",
@@ -166,12 +160,6 @@ fun SettingsPrivacyBackupSectionContent(
                                 MaterialTheme.colorScheme.onSurface
                             },
                             fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center
-                        )
-                        Text(
-                            text = "الجيب + السلع",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -195,9 +183,8 @@ fun SettingsPrivacyBackupSectionContent(
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
                             text = "الجيب فقط",
@@ -208,12 +195,6 @@ fun SettingsPrivacyBackupSectionContent(
                                 MaterialTheme.colorScheme.onSurface
                             },
                             fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center
-                        )
-                        Text(
-                            text = "تبقى الأثمنة ظاهرة",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -263,11 +244,7 @@ fun SettingsPrivacyBackupSectionContent(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = if (hasPin) {
-                            "الحماية مفعلة (يطلب رمزاً من 4 أرقام عند الفتح)"
-                        } else {
-                            "غير مفعل حالياً، يفتح الكناش مباشرة بدون رمز"
-                        },
+                        text = if (hasPin) "مفعّل (4 أرقام)" else "غير مفعّل",
                         style = MaterialTheme.typography.bodySmall,
                         color = if (hasPin) {
                             MaterialTheme.colorScheme.tertiary
@@ -528,15 +505,10 @@ fun SettingsPrivacyBackupSectionContent(
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "النسخ الاحتياطي الشامل وودجت الشاشة",
+                    text = "النسخ الاحتياطي وودجت الشاشة",
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "تصدير واستيراد كامل الكناش والإعدادات (JSON) وتثبيت الويدجت",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

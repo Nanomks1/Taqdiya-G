@@ -151,7 +151,7 @@ fun SettingsMarketCalcSectionContent(
     )
     SettingsSwitchRow(
         title = "إظهار شارات الغلاء والرخاء",
-        subtitle = "عرض حالة الثمن مقارنة بالسجل التاريخي في البطاقات والحاسبة",
+        subtitle = "",
         checked = settings.showPriceTrendBadges,
         onToggle = callbacks.onToggleShowPriceTrendBadges,
         testTag = "toggle_show_price_trend_badges"
@@ -225,29 +225,29 @@ fun SettingsMarketCalcSectionContent(
         fontWeight = FontWeight.Bold
     )
     SettingsSwitchRow(
-        title = "زر الشراء السريع بلمسة واحدة (✓ د.م)",
-        subtitle = "شراء مباشر للسلع ذات الملاحظة المالية (مثل 5 دراهم)",
+        title = "زر الشراء السريع (✓ د.م)",
+        subtitle = "",
         checked = settings.enableQuickFixedBuyButton,
         onToggle = callbacks.onToggleEnableQuickFixedBuyButton,
         testTag = "toggle_quick_fixed_buy_button"
     )
     SettingsSwitchRow(
-        title = "إبقاء الشاشة مضاءة تلقائياً عند البائع",
-        subtitle = "منع انطفاء الشاشة أثناء الوقوف عند البائع",
+        title = "إبقاء الشاشة مضاءة عند البائع",
+        subtitle = "",
         checked = settings.autoKeepScreenAwakeInMarket,
         onToggle = callbacks.onToggleAutoKeepScreenAwakeInMarket,
         testTag = "toggle_auto_keep_screen_awake"
     )
     SettingsSwitchRow(
         title = "تصفية الصرف العالق تلقائياً عند الدفع",
-        subtitle = "إدراج دين أو رصيد البائع السابق تلقائياً في نافذة تأكيد الحساب",
+        subtitle = "",
         checked = settings.autoSettleVendorPendingBalance,
         onToggle = callbacks.onToggleAutoSettleVendorPendingBalance,
         testTag = "toggle_auto_settle_pending_balance"
     )
     SettingsSwitchRow(
-        title = "إظهار خيار ثمن التنقية للسمك والدجاج",
-        subtitle = "أزرار سريعة لثمن التنظيف داخل تبويب الوزن",
+        title = "خيار ثمن التنقية للسمك والدجاج",
+        subtitle = "",
         checked = settings.showCleaningFeeOption,
         onToggle = callbacks.onToggleShowCleaningFeeOption,
         testTag = "toggle_show_cleaning_fee"
@@ -262,10 +262,10 @@ fun SettingsMarketCalcSectionContent(
             )
         }
         SettingsMoneyPresetEditor(
-            title = "أزرار ثمن التنقية السريعة:",
-            subtitle = "اضغط على أي قيمة لإزالتها أو أضف قيمة جديدة (بدون تنقية دائماً متاح)",
+            title = "أزرار ثمن التنقية:",
+            subtitle = "",
             presets = cleaningPresets,
-            inputPlaceholder = "مثلاً 10",
+            inputPlaceholder = "أضف مبلغاً...",
             onAddPreset = { callbacks.onAddMoneyPreset("CLEANING", it) },
             onRemovePreset = { callbacks.onRemoveMoneyPreset("CLEANING", it) },
             onResetToDefaults = { callbacks.onResetMoneyPresetsToDefault("CLEANING") },
@@ -280,10 +280,10 @@ fun SettingsMarketCalcSectionContent(
         )
     }
     SettingsMoneyPresetEditor(
-        title = "أزرار المبلغ المقطوع السريعة:",
-        subtitle = "تظهر في تبويب «مبلغ مقطوع» داخل حاسبة الثمن",
+        title = "أزرار المبلغ المقطوع:",
+        subtitle = "",
         presets = fixedPresets,
-        inputPlaceholder = "مثلاً 25 أو 50",
+        inputPlaceholder = "أضف مبلغاً...",
         onAddPreset = { callbacks.onAddMoneyPreset("FIXED", it) },
         onRemovePreset = { callbacks.onRemoveMoneyPreset("FIXED", it) },
         onResetToDefaults = { callbacks.onResetMoneyPresetsToDefault("FIXED") },
@@ -301,21 +301,21 @@ fun SettingsMarketCalcSectionContent(
     )
     SettingsSwitchRow(
         title = "ربط المبالغ المالية بتبويب «مبلغ مقطوع»",
-        subtitle = "أي مبلغ (5 دراهم، 100 ريال…) يفتح تبويب المقطوع تلقائياً",
+        subtitle = "",
         checked = settings.autoLinkMoneyToFixed,
         onToggle = callbacks.onToggleAutoLinkMoneyToFixed,
         testTag = "toggle_auto_link_money"
     )
     SettingsSwitchRow(
         title = "ربط الأوزان بتبويب «بالوزن»",
-        subtitle = "كيلو، نص كيلو، رابعة، غرام…",
+        subtitle = "",
         checked = settings.autoLinkWeightToWeight,
         onToggle = callbacks.onToggleAutoLinkWeightToWeight,
         testTag = "toggle_auto_link_weight"
     )
     SettingsSwitchRow(
         title = "ربط العبوات والأعداد بتبويب «بالعدد»",
-        subtitle = "حبة، علبة، قرعة، باكية، بلاطو…",
+        subtitle = "",
         checked = settings.autoLinkCountToCount,
         onToggle = callbacks.onToggleAutoLinkCountToCount,
         testTag = "toggle_auto_link_count"
@@ -517,7 +517,7 @@ fun SettingsMarketCalcSectionContent(
                         onValueChange = { newTabUnitText = it },
                         placeholder = {
                             Text(
-                                text = "أضف مقداراً (مثل: طاسة، سطل…)",
+                                text = "أضف مقداراً...",
                                 style = MaterialTheme.typography.bodySmall
                             )
                         },

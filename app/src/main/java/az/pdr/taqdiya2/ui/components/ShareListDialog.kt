@@ -264,13 +264,6 @@ fun ShareListDialog(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 if (activeTab == ShareDialogTab.EXPORT) {
-                    Text(
-                        text = "حدد الأغراض التي تريد إرسالها، ويمكنك تعديل نص الرسالة بحرية قبل المشاركة:",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
 
                     // 1. Vendor Filter Strip
                     Row(
@@ -524,14 +517,6 @@ fun ShareListDialog(
                         }
                     }
                 } else {
-                    Text(
-                        text = "الصق رسالة النواقص (سطر لكل غرض أو مفصولة بفواصل مثل: 2 كيلو بطاطا، نعناع 5 دراهم) وسيتم توزيعها تلقائياً:",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -582,7 +567,7 @@ fun ShareListDialog(
                         value = importRawText,
                         onValueChange = { importRawText = it },
                         placeholder = {
-                            Text("مثال:\n2 كيلو مطيشة\nنص كيلو عدس، نعناع 5 دراهم\nبلاطو بيض")
+                            Text("الصق قائمة النواقص هنا...")
                         },
                         shape = RoundedCornerShape(14.dp),
                         minLines = 3,

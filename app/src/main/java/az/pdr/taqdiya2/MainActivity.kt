@@ -282,6 +282,7 @@ fun TaqdiyaApp(
     var settingsInitialSection by rememberSaveable { mutableStateOf(SettingsSection.APPEARANCE) }
     var showTrashBinDialog by rememberSaveable { mutableStateOf(false) }
     var showBackupRestoreDialog by rememberSaveable { mutableStateOf(false) }
+    var isPrepSearchVisible by rememberSaveable { mutableStateOf(false) }
     var editingShoppingItem by remember { mutableStateOf<ShoppingItemEntity?>(null) }
     var priceHistoryTarget by remember { mutableStateOf<Triple<String, Long, Double>?>(null) }
 
@@ -495,6 +496,11 @@ fun TaqdiyaApp(
                 purchasedItemsCount = activePurchasedItemsCount,
                 privacyMaskAmounts = uiState.appSettings.privacyMaskAmounts,
                 showRial = uiState.appSettings.showRial,
+                showSearchAction = selectedTab == 0,
+                isSearchActive = isPrepSearchVisible || uiState.searchQuery.isNotBlank() || uiState.filterVendorId != null,
+                onToggleSearchClick = { isPrepSearchVisible = !isPrepSearchVisible },
+                pendingCostEstimate = uiState.pendingCostEstimate,
+                showPreDepartureEstimate = selectedTab == 0 && uiState.appSettings.showPreDepartureEstimateStrip,
                 onTogglePrivacyMask = viewModel::togglePrivacyMask,
                 onOpenSettingsClick = {
                     settingsInitialSection = SettingsSection.APPEARANCE
@@ -629,6 +635,8 @@ fun TaqdiyaApp(
                 0 -> {
                     HomePrepScreen(
                         uiState = uiState,
+                        showSearchBar = isPrepSearchVisible,
+                        onDismissSearch = { isPrepSearchVisible = false },
                         onOpenQuickPadForVendor = { vendorId ->
                             viewModel.clearLastTouchedItem()
                             if (vendorId != null) {
@@ -641,23 +649,7 @@ fun TaqdiyaApp(
                         onFilterVendorChanged = viewModel::onFilterVendorChanged,
                         onEditItemClick = { editingShoppingItem = it },
                         onDeleteItemClick = viewModel::deleteShoppingItem,
-                        onOpenDictionaryClick = {
-                            returnMenuAfterSubDialog = null
-                            showDictionaryDialog = true
-                        },
-                        onOpenPriceTrackerClick = {
-                            returnMenuAfterSubDialog = null
-                            showPriceTrackerDialog = true
-                        },
-                        onOpenVendorsClick = {
-                            returnMenuAfterSubDialog = null
-                            showVendorManagerDialog = true
-                        },
-                        onOpenWhatsAppImportClick = {
-                            shareDialogStartsOnImport = true
-                            returnMenuAfterSubDialog = null
-                            showShareDialog = true
-                        },
+                        onTogglePinItem = viewModel::togglePinShoppingItem,
                         modifier = Modifier.padding(innerPadding)
                     )
                 }
