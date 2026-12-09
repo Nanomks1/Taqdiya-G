@@ -1,5 +1,13 @@
 package az.pdr.taqdiya2.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -49,14 +57,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import az.pdr.taqdiya2.data.local.AppSettingsEntity
 import az.pdr.taqdiya2.data.local.PriceHistoryEntity
 import az.pdr.taqdiya2.data.local.ShoppingItemEntity
+import az.pdr.taqdiya2.ui.theme.LocalIsDarkTheme
+import az.pdr.taqdiya2.ui.theme.LocalReduceMotion
+import az.pdr.taqdiya2.ui.theme.ambientCardBorder
+import az.pdr.taqdiya2.ui.theme.heroPrimaryContainerColor
+import az.pdr.taqdiya2.ui.theme.heroPrimaryContentColor
+import az.pdr.taqdiya2.ui.theme.tactilePressScale
 import az.pdr.taqdiya2.util.CurrencyFormatter
 import az.pdr.taqdiya2.util.PriceTrendAnalyzer
 import kotlin.math.abs
@@ -99,8 +115,9 @@ fun VendorItemPricingSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val haptic = LocalHapticFeedback.current
+    val isDark = LocalIsDarkTheme.current
+    val reduceMotion = LocalReduceMotion.current
 
-    // Determine smart initial mode, quantity, and price from item state or note intent
     val fallbackMode = appSettings.defaultPricingTab.let {
         if (it == "WEIGHT" || it == "FIXED" || it == "COUNT") it else "WEIGHT"
     }
@@ -191,7 +208,6 @@ fun VendorItemPricingSheet(
 
     var activeNumpadField by remember { mutableStateOf(ActiveNumpadField.PRICE) }
 
-    // Compute live numbers
     val rawEnteredPrice = priceText.replace(',', '.').toDoubleOrNull() ?: 0.0
     val unitOrFixedPriceDirhams = if (inputInRials) {
         CurrencyFormatter.rialsToDirhams(rawEnteredPrice)
@@ -283,6 +299,7 @@ fun VendorItemPricingSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.background,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = null
     ) {
         Column(
@@ -292,7 +309,7 @@ fun VendorItemPricingSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            // 1. Header Row: Item Name + Currency Toggle (Dirham <-> Rial) + Close
+            // 1. Clean Two-Part Header (no cramped wrapping)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -303,58 +320,82 @@ fun VendorItemPricingSheet(
                         text = item.name,
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     val subtitle = if (item.note.isNotBlank()) {
-                        "$vendorName • ملاحظة: ${item.note}"
+                        "$vendorName • ${item.note}"
                     } else {
                         vendorName
                     }
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.secondary,
-                        fontWeight = FontWeight.Bold
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    if (onOpenMoveVendor != null) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Surface(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable(onClick = onOpenMoveVendor)
-                                .testTag("pricing_sheet_move_vendor_button"),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.DriveFileMove,
-                                    contentDescription = "نقل لبائع آخر",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Text(
-                                    text = "نقل لبائع آخر",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
                 }
 
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(8.dp))
 
-                // Dirham <-> Rial Quick Toggle Pill
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (onOpenMarketCalculatorSettings != null) {
+                        IconButton(
+                            onClick = onOpenMarketCalculatorSettings,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .tactilePressScale()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.55f else 0.75f))
+                                .testTag("open_calculator_settings_from_sheet_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Tune,
+                                contentDescription = "إعدادات الحاسبة",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                    }
+
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .tactilePressScale()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.55f else 0.75f))
+                            .testTag("close_pricing_sheet_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "إغلاق",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Quick Utility Strip: Currency Switch + Move Vendor
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Surface(
                     modifier = Modifier
-                        .height(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .heightIn(min = 36.dp)
+                        .tactilePressScale()
+                        .clip(RoundedCornerShape(10.dp))
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             val currentVal = priceText.replace(',', '.').toDoubleOrNull() ?: 0.0
@@ -370,119 +411,69 @@ fun VendorItemPricingSheet(
                             replacePriceOnNextTap = true
                         }
                         .testTag("pricing_currency_toggle"),
-                    color = if (inputInRials) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
-                    shape = RoundedCornerShape(12.dp)
+                    color = if (inputInRials) {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.75f else 0.85f)
+                    },
+                    shape = RoundedCornerShape(10.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.SwapHoriz,
                             contentDescription = "تبديل العملة",
-                            tint = MaterialTheme.colorScheme.onPrimary,
+                            tint = if (inputInRials) {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            },
                             modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = if (inputInRials) "بالريال" else "بالدرهم",
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onPrimary,
+                            color = if (inputInRials) {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            },
                             fontWeight = FontWeight.Bold
                         )
                     }
                 }
 
-                if (onOpenMarketCalculatorSettings != null) {
-                    Spacer(modifier = Modifier.width(6.dp))
-                    IconButton(
-                        onClick = onOpenMarketCalculatorSettings,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.primaryContainer)
-                            .testTag("open_calculator_settings_from_sheet_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Tune,
-                            contentDescription = "إعدادات الحاسبة وربط المقادير",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.width(6.dp))
-
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .testTag("close_pricing_sheet_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Close,
-                        contentDescription = "إغلاق",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // 2. Three Large Purchase Mode Tabs (WEIGHT | FIXED | COUNT)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                val modes = listOf(
-                    "WEIGHT" to "1. بالوزن",
-                    "FIXED" to "2. مبلغ مقطوع",
-                    "COUNT" to "3. بالعدد / العلبة"
-                )
-                modes.forEach { (modeKey, label) ->
-                    val isSelected = selectedMode == modeKey
+                if (onOpenMoveVendor != null) {
                     Surface(
                         modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 46.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                selectedMode = modeKey
-                                activeNumpadField = ActiveNumpadField.PRICE
-                                replacePriceOnNextTap = true
-                            }
-                            .testTag("mode_tab_$modeKey"),
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.secondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surface
-                        },
-                        border = BorderStroke(
-                            width = if (isSelected) 2.dp else 1.dp,
-                            color = if (isSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline
-                        ),
-                        shape = RoundedCornerShape(14.dp)
+                            .heightIn(min = 36.dp)
+                            .tactilePressScale()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(onClick = onOpenMoveVendor)
+                            .testTag("pricing_sheet_move_vendor_button"),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = ambientCardBorder(),
+                        shape = RoundedCornerShape(10.dp)
                     ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
+                            Icon(
+                                imageVector = Icons.Outlined.DriveFileMove,
+                                contentDescription = "نقل لبائع آخر",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(15.dp)
+                            )
                             Text(
-                                text = label,
+                                text = "نقل لبائع آخر",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.onSecondaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
@@ -491,514 +482,648 @@ fun VendorItemPricingSheet(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // 3. Mode-Specific Interactive Controls
-            when (selectedMode) {
-                "WEIGHT" -> {
-                    // Two interactive focus boxes: [ثمن الكيلو اليوم] & [الوزن]
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        val isPriceFocused = activeNumpadField == ActiveNumpadField.PRICE
+            // 2. Calm Segmented Mode Track (WEIGHT | FIXED | COUNT)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.45f else 0.65f),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    val modes = listOf(
+                        "WEIGHT" to "بالوزن",
+                        "FIXED" to "مبلغ مقطوع",
+                        "COUNT" to "بالعدد"
+                    )
+                    modes.forEach { (modeKey, label) ->
+                        val isSelected = selectedMode == modeKey
+                        val pillBg by animateColorAsState(
+                            targetValue = if (isSelected) {
+                                MaterialTheme.colorScheme.surface
+                            } else {
+                                Color.Transparent
+                            },
+                            animationSpec = tween(durationMillis = if (reduceMotion) 0 else 180),
+                            label = "mode_tab_bg_$modeKey"
+                        )
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(16.dp))
+                                .heightIn(min = 42.dp)
+                                .clip(RoundedCornerShape(12.dp))
                                 .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    selectedMode = modeKey
                                     activeNumpadField = ActiveNumpadField.PRICE
                                     replacePriceOnNextTap = true
                                 }
-                                .testTag("focus_price_per_kilo_box"),
-                            color = if (isPriceFocused) {
-                                MaterialTheme.colorScheme.secondaryContainer
+                                .testTag("mode_tab_$modeKey"),
+                            color = pillBg,
+                            border = if (isSelected) {
+                                BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
                             } else {
-                                MaterialTheme.colorScheme.surface
+                                null
                             },
-                            border = BorderStroke(
-                                width = if (isPriceFocused) 2.dp else 1.dp,
-                                color = if (isPriceFocused) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline
-                            ),
-                            shape = RoundedCornerShape(16.dp)
+                            shadowElevation = if (isSelected) 1.dp else 0.dp,
+                            shape = RoundedCornerShape(12.dp)
                         ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                            Box(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = if (inputInRials) "ثمن الكيلو (بالريال)" else "ثمن الكيلو اليوم (درهم)",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = if (inputInRials) "$priceText ريال" else "$priceText درهم",
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                if (inputInRials || CurrencyFormatter.showRialState) {
-                                    Text(
-                                        text = if (inputInRials) {
-                                            "= ${CurrencyFormatter.formatDirhams(unitOrFixedPriceDirhams)}"
-                                        } else {
-                                            "= ${CurrencyFormatter.formatRials(unitOrFixedPriceDirhams)}"
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.secondary,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                } else {
-                                    Text(
-                                        text = "اضغط لتعديل الثمن",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-
-                        val isWeightFocused = activeNumpadField == ActiveNumpadField.FREE_WEIGHT
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable {
-                                    activeNumpadField = ActiveNumpadField.FREE_WEIGHT
-                                    replaceWeightOnNextTap = true
-                                }
-                                .testTag("focus_free_weight_box"),
-                            color = if (isWeightFocused) {
-                                MaterialTheme.colorScheme.secondaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surface
-                            },
-                            border = BorderStroke(
-                                width = if (isWeightFocused) 2.dp else 1.dp,
-                                color = if (isWeightFocused) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline
-                            ),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = "الوزن المختار (اضغط لوزن حر)",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = CurrencyFormatter.formatMoroccanWeightLabel(weightKg),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = if (freeWeightInGrams) "إدخال حر بالغرام" else "إدخال حر بالكيلو",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.tertiary,
-                                    modifier = Modifier.clickable {
-                                        freeWeightInGrams = !freeWeightInGrams
-                                        activeNumpadField = ActiveNumpadField.FREE_WEIGHT
-                                        freeWeightText = if (freeWeightInGrams) {
-                                            (weightKg * 1000).roundToLong().toString()
-                                        } else {
-                                            CurrencyFormatter.formatAmountPlain(weightKg)
-                                        }
-                                        replaceWeightOnNextTap = true
-                                    }
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
                     }
+                }
+            }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-                    // Moroccan Preset Weight Buttons (1-Tap!)
-                    val moroccanWeights = listOf(
-                        1.0 to "كيلو (1)",
-                        0.5 to "نص كيلو (0.5)",
-                        0.75 to "3 رابعات",
-                        0.25 to "رابعة (0.25)",
-                        0.125 to "نص رابعة",
-                        2.0 to "2 كيلو"
-                    )
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        maxItemsInEachRow = 3
-                    ) {
-                        moroccanWeights.forEach { (kgVal, label) ->
-                            val isSelected = abs(weightKg - kgVal) < 0.001
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(46.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        weightKg = kgVal
-                                        freeWeightInGrams = false
-                                        freeWeightText = CurrencyFormatter.formatAmountPlain(kgVal)
-                                    }
-                                    .testTag("weight_preset_$kgVal"),
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.tertiary
-                                } else {
-                                    MaterialTheme.colorScheme.surface
-                                },
-                                border = BorderStroke(
-                                    width = 1.dp,
-                                    color = if (isSelected) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline
-                                ),
-                                shape = RoundedCornerShape(12.dp)
+            // 3. Mode-Specific Interactive Controls with smooth mode switch
+            val renderModeContent: @Composable (String) -> Unit = { mode ->
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    when (mode) {
+                        "WEIGHT" -> {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = if (isSelected) {
-                                            MaterialTheme.colorScheme.onTertiary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface
-                                        },
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    val showCleaningFeeRow = remember(vendorName, item.name, appSettings.showCleaningFeeOption) {
-                        appSettings.showCleaningFeeOption && shouldShowCleaningFee(vendorName = vendorName, itemName = item.name)
-                    }
-
-                    if (showCleaningFeeRow) {
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        // Optional Cleaning Fee Row (ONLY for Chicken / Poultry / Fish / Seafood)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "ثمن التنقية:",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            val cleaningOptions = remember(appSettings.cleaningFeePresetsCsv) {
-                                listOf(0.0) + CurrencyFormatter.parseMoneyPresetsCsv(
-                                    appSettings.cleaningFeePresetsCsv,
-                                    listOf(2.0, 3.0, 4.0, 5.0)
+                                val isPriceFocused = activeNumpadField == ActiveNumpadField.PRICE
+                                val priceBoxBg by animateColorAsState(
+                                    targetValue = if (isPriceFocused) {
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.55f else 0.45f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surface
+                                    },
+                                    animationSpec = tween(durationMillis = if (reduceMotion) 0 else 160),
+                                    label = "price_box_bg"
                                 )
-                            }
-                            cleaningOptions.forEach { fee ->
-                                val isFeeSelected = abs(cleaningFeeDirhams - fee) < 0.01
                                 Surface(
                                     modifier = Modifier
-                                        .height(34.dp)
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .weight(1f)
+                                        .tactilePressScale(targetScale = 0.98f)
+                                        .clip(RoundedCornerShape(16.dp))
                                         .clickable {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            cleaningFeeDirhams = fee
-                                        },
-                                    color = if (isFeeSelected) {
-                                        MaterialTheme.colorScheme.secondary
+                                            activeNumpadField = ActiveNumpadField.PRICE
+                                            replacePriceOnNextTap = true
+                                        }
+                                        .testTag("focus_price_per_kilo_box"),
+                                    color = priceBoxBg,
+                                    border = if (isPriceFocused) {
+                                        BorderStroke(1.6.dp, MaterialTheme.colorScheme.primary)
                                     } else {
-                                        MaterialTheme.colorScheme.surfaceVariant
+                                        ambientCardBorder()
                                     },
-                                    shape = RoundedCornerShape(10.dp)
+                                    shape = RoundedCornerShape(16.dp)
                                 ) {
-                                    Box(
-                                        modifier = Modifier.padding(horizontal = 10.dp),
-                                        contentAlignment = Alignment.Center
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
                                         Text(
-                                            text = if (fee == 0.0) "بدون تنقية" else "+${CurrencyFormatter.formatAmountPlain(fee)} درهم",
+                                            text = "ثمن الكيلو",
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = if (isFeeSelected) {
-                                                MaterialTheme.colorScheme.onSecondary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            text = if (inputInRials) "$priceText ريال" else "$priceText درهم",
+                                            style = MaterialTheme.typography.headlineSmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                        if (inputInRials || CurrencyFormatter.showRialState) {
+                                            Text(
+                                                text = if (inputInRials) {
+                                                    "= ${CurrencyFormatter.formatDirhams(unitOrFixedPriceDirhams)}"
+                                                } else {
+                                                    "= ${CurrencyFormatter.formatRials(unitOrFixedPriceDirhams)}"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.secondary,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+
+                                val isWeightFocused = activeNumpadField == ActiveNumpadField.FREE_WEIGHT
+                                val weightBoxBg by animateColorAsState(
+                                    targetValue = if (isWeightFocused) {
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.55f else 0.45f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surface
+                                    },
+                                    animationSpec = tween(durationMillis = if (reduceMotion) 0 else 160),
+                                    label = "weight_box_bg"
+                                )
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .tactilePressScale(targetScale = 0.98f)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .clickable {
+                                            activeNumpadField = ActiveNumpadField.FREE_WEIGHT
+                                            replaceWeightOnNextTap = true
+                                        }
+                                        .testTag("focus_free_weight_box"),
+                                    color = weightBoxBg,
+                                    border = if (isWeightFocused) {
+                                        BorderStroke(1.6.dp, MaterialTheme.colorScheme.primary)
+                                    } else {
+                                        ambientCardBorder()
+                                    },
+                                    shape = RoundedCornerShape(16.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Text(
+                                            text = "الوزن",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            text = CurrencyFormatter.formatMoroccanWeightLabel(weightKg),
+                                            style = MaterialTheme.typography.titleLarge,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1
+                                        )
+                                        Surface(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable {
+                                                    freeWeightInGrams = !freeWeightInGrams
+                                                    activeNumpadField = ActiveNumpadField.FREE_WEIGHT
+                                                    freeWeightText = if (freeWeightInGrams) {
+                                                        (weightKg * 1000).roundToLong().toString()
+                                                    } else {
+                                                        CurrencyFormatter.formatAmountPlain(weightKg)
+                                                    }
+                                                    replaceWeightOnNextTap = true
+                                                },
+                                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.6f else 0.75f),
+                                            shape = RoundedCornerShape(8.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.SwapHoriz,
+                                                    contentDescription = "تبديل وحدة الوزن",
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(12.dp)
+                                                )
+                                                Text(
+                                                    text = if (freeWeightInGrams) "بالغرام" else "بالكيلو",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    fontWeight = FontWeight.Bold
+                                                )
                                             }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            val moroccanWeights = listOf(
+                                1.0 to "1 كيلو",
+                                0.5 to "نص كيلو",
+                                0.75 to "3 رابعات",
+                                0.25 to "رابعة",
+                                0.125 to "نص رابعة",
+                                2.0 to "2 كيلو"
+                            )
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                maxItemsInEachRow = 3
+                            ) {
+                                moroccanWeights.forEach { (kgVal, label) ->
+                                    val isSelected = abs(weightKg - kgVal) < 0.001
+                                    Surface(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(44.dp)
+                                            .tactilePressScale()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                weightKg = kgVal
+                                                freeWeightInGrams = false
+                                                freeWeightText = CurrencyFormatter.formatAmountPlain(kgVal)
+                                            }
+                                            .testTag("weight_preset_$kgVal"),
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.tertiary
+                                        } else {
+                                            MaterialTheme.colorScheme.surface
+                                        },
+                                        border = if (isSelected) null else ambientCardBorder(),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = if (isSelected) {
+                                                    MaterialTheme.colorScheme.onTertiary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                },
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (canHaveCleaningFee) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "التنقية:",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    val cleaningOptions = remember(appSettings.cleaningFeePresetsCsv) {
+                                        listOf(0.0) + CurrencyFormatter.parseMoneyPresetsCsv(
+                                            appSettings.cleaningFeePresetsCsv,
+                                            listOf(2.0, 3.0, 4.0, 5.0)
                                         )
                                     }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                "FIXED" -> {
-                    // Direct Fixed Amount Mode (e.g. 5 DH Cumin, 3 DH Mint/Coriander)
-                    Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(2.dp, MaterialTheme.colorScheme.secondary),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = if (inputInRials) "المبلغ المقطوع بالريال" else "المبلغ المقطوع مباشرة بالدرهم",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                            Text(
-                                text = if (inputInRials) "$priceText ريال" else "$priceText درهم",
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    val fixedPresetsDh = remember(appSettings.fixedAmountPresetsCsv) {
-                        CurrencyFormatter.parseMoneyPresetsCsv(
-                            appSettings.fixedAmountPresetsCsv,
-                            listOf(1.0, 2.0, 3.0, 5.0, 10.0, 15.0, 20.0, 30.0)
-                        )
-                    }
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        maxItemsInEachRow = 4
-                    ) {
-                        fixedPresetsDh.forEach { dhVal ->
-                            val isSelected = abs(unitOrFixedPriceDirhams - dhVal) < 0.01
-                            val dhPlain = CurrencyFormatter.formatAmountPlain(dhVal)
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        priceText = if (inputInRials) CurrencyFormatter.dirhamsToRials(dhVal).toString() else dhPlain
-                                        replacePriceOnNextTap = true
+                                    cleaningOptions.forEach { fee ->
+                                        val isFeeSelected = abs(cleaningFeeDirhams - fee) < 0.01
+                                        Surface(
+                                            modifier = Modifier
+                                                .height(34.dp)
+                                                .tactilePressScale()
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .clickable {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    cleaningFeeDirhams = fee
+                                                },
+                                            color = if (isFeeSelected) {
+                                                MaterialTheme.colorScheme.secondary
+                                            } else {
+                                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                                            },
+                                            shape = RoundedCornerShape(10.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.padding(horizontal = 10.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = if (fee == 0.0) "بدون تنقية" else "+${CurrencyFormatter.formatAmountPlain(fee)} درهم",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = if (isFeeSelected) {
+                                                        MaterialTheme.colorScheme.onSecondary
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                                    },
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                            }
+                                        }
                                     }
-                                    .testTag("fixed_preset_$dhPlain"),
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.tertiary
-                                } else {
-                                    MaterialTheme.colorScheme.surface
-                                },
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                shape = RoundedCornerShape(12.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = CurrencyFormatter.formatDirhams(dhVal),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = if (isSelected) {
-                                            MaterialTheme.colorScheme.onTertiary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface
-                                        },
-                                        fontWeight = FontWeight.Bold
-                                    )
                                 }
                             }
                         }
-                    }
-                }
 
-                "COUNT" -> {
-                    // Unit Price x Count (with Egg Presets: 10, 15, 30 Tray)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val isPriceFocused = activeNumpadField == ActiveNumpadField.PRICE
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable {
-                                    activeNumpadField = ActiveNumpadField.PRICE
-                                    replacePriceOnNextTap = true
-                                },
-                            color = if (isPriceFocused) {
-                                MaterialTheme.colorScheme.secondaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surface
-                            },
-                            border = BorderStroke(
-                                width = if (isPriceFocused) 2.dp else 1.dp,
-                                color = if (isPriceFocused) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline
-                            ),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                        "FIXED" -> {
+                            Surface(
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.55f else 0.45f),
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text(
-                                    text = if (inputInRials) {
-                                        "ثمن ${noteIntent.unitNoun} (بالريال)"
-                                    } else {
-                                        "ثمن ${noteIntent.unitNoun} (درهم)"
-                                    },
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = if (inputInRials) "$priceText ريال" else "$priceText درهم",
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-
-                        val isCountFocused = activeNumpadField == ActiveNumpadField.COUNT_QTY
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable {
-                                    activeNumpadField = ActiveNumpadField.COUNT_QTY
-                                    replaceCountOnNextTap = true
-                                },
-                            color = if (isCountFocused) {
-                                MaterialTheme.colorScheme.secondaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surface
-                            },
-                            border = BorderStroke(
-                                width = if (isCountFocused) 2.dp else 1.dp,
-                                color = if (isCountFocused) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline
-                            ),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 6.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                IconButton(
-                                    onClick = {
-                                        val cur = (countText.toIntOrNull() ?: 1).coerceAtLeast(1)
-                                        countText = (cur + 1).toString()
-                                    },
-                                    modifier = Modifier.size(36.dp)
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
-                                    Icon(Icons.Outlined.Add, contentDescription = "زيادة")
-                                }
-
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(
-                                        text = "العدد",
+                                        text = "المبلغ المقطوع",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Text(
-                                        text = countText,
-                                        style = MaterialTheme.typography.headlineSmall,
+                                        text = if (inputInRials) "$priceText ريال" else "$priceText درهم",
+                                        style = MaterialTheme.typography.headlineMedium,
                                         color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.Bold
                                     )
-                                }
-
-                                IconButton(
-                                    onClick = {
-                                        val cur = (countText.toIntOrNull() ?: 1)
-                                        if (cur > 1) countText = (cur - 1).toString()
-                                    },
-                                    modifier = Modifier.size(36.dp)
-                                ) {
-                                    Icon(Icons.Outlined.Remove, contentDescription = "نقصان")
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    val isEggLike = item.name.contains("بيض") || item.note.contains("بلاطو") || item.note.contains("بيض")
-                    val singularUnit = noteIntent.unitNoun.removePrefix("ال").let {
-                        if (it == "حبة/القطعة" || it.isBlank()) "قطعة" else it
-                    }
-                    val countPresets = if (isEggLike) {
-                        listOf(
-                            1 to "بيضة (1)",
-                            2 to "بيضتان (2)",
-                            6 to "6 بيضات",
-                            10 to "10 بيضات",
-                            15 to "15 بيضة",
-                            30 to "بلاطو (30)"
-                        )
-                    } else {
-                        listOf(
-                            1 to "1 $singularUnit",
-                            2 to "2 $singularUnit",
-                            3 to "3 ${noteIntent.unitPluralLabel}",
-                            4 to "4 ${noteIntent.unitPluralLabel}",
-                            6 to "6 ${noteIntent.unitPluralLabel}",
-                            10 to "10 ${noteIntent.unitPluralLabel}"
-                        )
-                    }
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        maxItemsInEachRow = 3
-                    ) {
-                        countPresets.forEach { (cnt, label) ->
-                            val isSelected = (countText.toIntOrNull() ?: 0) == cnt
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        countText = cnt.toString()
-                                        replaceCountOnNextTap = true
+                                    if (inputInRials || CurrencyFormatter.showRialState) {
+                                        Text(
+                                            text = if (inputInRials) {
+                                                "= ${CurrencyFormatter.formatDirhams(unitOrFixedPriceDirhams)}"
+                                            } else {
+                                                "= ${CurrencyFormatter.formatRials(unitOrFixedPriceDirhams)}"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.secondary,
+                                            fontWeight = FontWeight.Bold
+                                        )
                                     }
-                                    .testTag("count_preset_$cnt"),
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.tertiary
-                                } else {
-                                    MaterialTheme.colorScheme.surface
-                                },
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                shape = RoundedCornerShape(12.dp)
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            val fixedPresetsDh = remember(appSettings.fixedAmountPresetsCsv) {
+                                CurrencyFormatter.parseMoneyPresetsCsv(
+                                    appSettings.fixedAmountPresetsCsv,
+                                    listOf(1.0, 2.0, 3.0, 5.0, 10.0, 15.0, 20.0, 30.0)
+                                )
+                            }
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                maxItemsInEachRow = 4
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelLarge,
+                                fixedPresetsDh.forEach { dhVal ->
+                                    val isSelected = abs(unitOrFixedPriceDirhams - dhVal) < 0.01
+                                    val dhPlain = CurrencyFormatter.formatAmountPlain(dhVal)
+                                    Surface(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(44.dp)
+                                            .tactilePressScale()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                priceText = if (inputInRials) CurrencyFormatter.dirhamsToRials(dhVal).toString() else dhPlain
+                                                replacePriceOnNextTap = true
+                                            }
+                                            .testTag("fixed_preset_$dhPlain"),
                                         color = if (isSelected) {
-                                            MaterialTheme.colorScheme.onTertiary
+                                            MaterialTheme.colorScheme.tertiary
                                         } else {
-                                            MaterialTheme.colorScheme.onSurface
+                                            MaterialTheme.colorScheme.surface
                                         },
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                        border = if (isSelected) null else ambientCardBorder(),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = CurrencyFormatter.formatDirhams(dhVal),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = if (isSelected) {
+                                                    MaterialTheme.colorScheme.onTertiary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                },
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        "COUNT" -> {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                val isPriceFocused = activeNumpadField == ActiveNumpadField.PRICE
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .tactilePressScale(targetScale = 0.98f)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .clickable {
+                                            activeNumpadField = ActiveNumpadField.PRICE
+                                            replacePriceOnNextTap = true
+                                        },
+                                    color = if (isPriceFocused) {
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.55f else 0.45f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surface
+                                    },
+                                    border = if (isPriceFocused) {
+                                        BorderStroke(1.6.dp, MaterialTheme.colorScheme.primary)
+                                    } else {
+                                        ambientCardBorder()
+                                    },
+                                    shape = RoundedCornerShape(16.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(10.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Text(
+                                            text = "ثمن ${noteIntent.unitNoun}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = if (inputInRials) "$priceText ريال" else "$priceText درهم",
+                                            style = MaterialTheme.typography.headlineSmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+
+                                val isCountFocused = activeNumpadField == ActiveNumpadField.COUNT_QTY
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .tactilePressScale(targetScale = 0.98f)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .clickable {
+                                            activeNumpadField = ActiveNumpadField.COUNT_QTY
+                                            replaceCountOnNextTap = true
+                                        },
+                                    color = if (isCountFocused) {
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.55f else 0.45f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surface
+                                    },
+                                    border = if (isCountFocused) {
+                                        BorderStroke(1.6.dp, MaterialTheme.colorScheme.primary)
+                                    } else {
+                                        ambientCardBorder()
+                                    },
+                                    shape = RoundedCornerShape(16.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 6.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        IconButton(
+                                            onClick = {
+                                                val cur = (countText.toIntOrNull() ?: 1).coerceAtLeast(1)
+                                                countText = (cur + 1).toString()
+                                            },
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            Icon(Icons.Outlined.Add, contentDescription = "زيادة")
+                                        }
+
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Text(
+                                                text = "العدد",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Text(
+                                                text = countText,
+                                                style = MaterialTheme.typography.headlineSmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+
+                                        IconButton(
+                                            onClick = {
+                                                val cur = (countText.toIntOrNull() ?: 1)
+                                                if (cur > 1) countText = (cur - 1).toString()
+                                            },
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            Icon(Icons.Outlined.Remove, contentDescription = "نقصان")
+                                        }
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            val isEggLike = item.name.contains("بيض") || item.note.contains("بلاطو") || item.note.contains("بيض")
+                            val singularUnit = noteIntent.unitNoun.removePrefix("ال").let {
+                                if (it == "حبة/القطعة" || it.isBlank()) "قطعة" else it
+                            }
+                            val countPresets = if (isEggLike) {
+                                listOf(
+                                    1 to "بيضة (1)",
+                                    2 to "بيضتان (2)",
+                                    6 to "6 بيضات",
+                                    10 to "10 بيضات",
+                                    15 to "15 بيضة",
+                                    30 to "بلاطو (30)"
+                                )
+                            } else {
+                                listOf(
+                                    1 to "1 $singularUnit",
+                                    2 to "2 $singularUnit",
+                                    3 to "3 ${noteIntent.unitPluralLabel}",
+                                    4 to "4 ${noteIntent.unitPluralLabel}",
+                                    6 to "6 ${noteIntent.unitPluralLabel}",
+                                    10 to "10 ${noteIntent.unitPluralLabel}"
+                                )
+                            }
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                maxItemsInEachRow = 3
+                            ) {
+                                countPresets.forEach { (cnt, label) ->
+                                    val isSelected = (countText.toIntOrNull() ?: 0) == cnt
+                                    Surface(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(44.dp)
+                                            .tactilePressScale()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                countText = cnt.toString()
+                                                replaceCountOnNextTap = true
+                                            }
+                                            .testTag("count_preset_$cnt"),
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.tertiary
+                                        } else {
+                                            MaterialTheme.colorScheme.surface
+                                        },
+                                        border = if (isSelected) null else ambientCardBorder(),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = if (isSelected) {
+                                                    MaterialTheme.colorScheme.onTertiary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                },
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
+                }
+            }
+
+            if (reduceMotion) {
+                renderModeContent(selectedMode)
+            } else {
+                AnimatedContent(
+                    targetState = selectedMode,
+                    transitionSpec = {
+                        (fadeIn(tween(170, easing = FastOutSlowInEasing)) +
+                            slideInVertically(tween(170, easing = FastOutSlowInEasing)) { it / 18 }) togetherWith
+                            fadeOut(tween(110))
+                    },
+                    label = "pricing_mode_content"
+                ) { targetMode ->
+                    renderModeContent(targetMode)
                 }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // 3.5 Live Price Trend Indicator Banner (مؤشر الغلاء والرخاء: أخضر / أصفر / أحمر)
+            // 3.5 Live Price Trend Indicator Banner (only when user has history or enabled)
             val livePriceEvaluation = remember(
                 unitOrFixedPriceDirhams,
                 selectedMode,
@@ -1026,11 +1151,10 @@ fun VendorItemPricingSheet(
                     evaluation = livePriceEvaluation,
                     onOpenHistoryClick = onOpenPriceHistory
                 )
-
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            // 4. Built-in Oversized Tactile Numpad
+            // 4. Built-in Calm Tactile Numpad
             val numpadRows = listOf(
                 listOf("7", "8", "9"),
                 listOf("4", "5", "6"),
@@ -1044,28 +1168,29 @@ fun VendorItemPricingSheet(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         rowKeys.forEach { key ->
+                            val isBackKey = key == "BACK"
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(50.dp)
+                                    .height(48.dp)
+                                    .tactilePressScale(targetScale = 0.94f)
                                     .clip(RoundedCornerShape(14.dp))
                                     .clickable { onNumpadKey(key) }
                                     .testTag("pricing_numpad_$key"),
-                                color = if (key == "BACK") {
-                                    MaterialTheme.colorScheme.secondaryContainer
+                                color = if (isBackKey) {
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.7f else 0.85f)
                                 } else {
                                     MaterialTheme.colorScheme.surface
                                 },
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                shape = RoundedCornerShape(14.dp),
-                                shadowElevation = 1.dp
+                                border = if (isBackKey) null else ambientCardBorder(),
+                                shape = RoundedCornerShape(14.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    if (key == "BACK") {
+                                    if (isBackKey) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Outlined.Backspace,
                                             contentDescription = "مسح",
-                                            tint = MaterialTheme.colorScheme.onSecondaryContainer
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     } else {
                                         Text(
@@ -1084,18 +1209,17 @@ fun VendorItemPricingSheet(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // 5. Instant Total Display + Big Confirm Button (Harmonious in both Dark & Light Modes)
+            // 5. Clean Summary + Confirm CTA
             Surface(
-                color = MaterialTheme.colorScheme.primaryContainer,
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.tertiary),
-                shape = RoundedCornerShape(20.dp),
-                shadowElevation = 4.dp,
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.75f else 0.85f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1104,14 +1228,14 @@ fun VendorItemPricingSheet(
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
-                            text = "الثمن المحسوب فوراً:",
+                            text = "المجموع",
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
-                            fontWeight = FontWeight.Bold
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
+                            fontWeight = FontWeight.SemiBold
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
                                 text = CurrencyFormatter.formatDirhams(calculatedTotalDirhams),
@@ -1123,18 +1247,17 @@ fun VendorItemPricingSheet(
                             )
                             if (CurrencyFormatter.showRialState || inputInRials) {
                                 Surface(
-                                    color = MaterialTheme.colorScheme.secondaryContainer,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)),
+                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.75f),
                                     shape = RoundedCornerShape(8.dp)
                                 ) {
                                     Text(
                                         text = CurrencyFormatter.formatRials(calculatedTotalDirhams),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
                                         softWrap = false,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                     )
                                 }
                             }
@@ -1156,18 +1279,19 @@ fun VendorItemPricingSheet(
                             onDismiss()
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.tertiary,
-                            contentColor = MaterialTheme.colorScheme.onTertiary
+                            containerColor = heroPrimaryContainerColor(),
+                            contentColor = heroPrimaryContentColor()
                         ),
                         modifier = Modifier
-                            .heightIn(min = 50.dp)
+                            .heightIn(min = 48.dp)
+                            .tactilePressScale()
                             .testTag("confirm_item_purchase_button"),
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Check,
                             contentDescription = "تأكيد الشراء",
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(19.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(

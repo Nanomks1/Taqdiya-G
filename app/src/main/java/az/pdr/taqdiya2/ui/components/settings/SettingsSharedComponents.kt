@@ -1,6 +1,8 @@
 package az.pdr.taqdiya2.ui.components.settings
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -58,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import az.pdr.taqdiya2.ui.theme.LocalReduceMotion
 import az.pdr.taqdiya2.ui.theme.ambientCardBorder
+import az.pdr.taqdiya2.ui.theme.tactilePressScale
 import az.pdr.taqdiya2.util.CurrencyFormatter
 
 enum class SettingsSection {
@@ -112,6 +115,54 @@ data class SettingsHubCallbacks(
     val onOpenBackupRestore: () -> Unit
 )
 
+/**
+ * Calm eye-friendly card container for grouping related settings controls
+ * without harsh nested outlines.
+ */
+@Composable
+fun SettingsGroupCard(
+    title: String? = null,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (!title.isNullOrBlank()) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.surface,
+            border = ambientCardBorder(),
+            shape = RoundedCornerShape(18.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                content = content
+            )
+        }
+    }
+}
+
+@Composable
+fun SettingsSoftDivider() {
+    HorizontalDivider(
+        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f),
+        thickness = 0.6.dp
+    )
+}
+
 @Composable
 fun CollapsibleSettingsAccordionCard(
     title: String,
@@ -125,14 +176,14 @@ fun CollapsibleSettingsAccordionCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val reduceMotion = LocalReduceMotion.current
-    val cardShape = RoundedCornerShape(16.dp)
+    val cardShape = RoundedCornerShape(18.dp)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag(testTag),
         color = MaterialTheme.colorScheme.surface,
         border = if (expanded) {
-            BorderStroke(1.3.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+            BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.40f))
         } else {
             ambientCardBorder()
         },
@@ -144,7 +195,7 @@ fun CollapsibleSettingsAccordionCard(
                     .fillMaxWidth()
                     .clip(cardShape)
                     .clickable(onClick = onToggleExpand)
-                    .padding(horizontal = 12.dp, vertical = 11.dp)
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
                     .testTag("${testTag}_header"),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -155,8 +206,8 @@ fun CollapsibleSettingsAccordionCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(11.dp))
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
                             .background(iconContainerColor),
                         contentAlignment = Alignment.Center
                     ) {
@@ -167,7 +218,7 @@ fun CollapsibleSettingsAccordionCard(
                             modifier = Modifier.size(20.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = title,
@@ -197,11 +248,11 @@ fun CollapsibleSettingsAccordionCard(
 
             if (reduceMotion) {
                 if (expanded) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
+                    SettingsSoftDivider()
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         content = content
                     )
@@ -213,11 +264,11 @@ fun CollapsibleSettingsAccordionCard(
                     exit = shrinkVertically() + fadeOut()
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
+                        SettingsSoftDivider()
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                                .padding(horizontal = 14.dp, vertical = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             content = content
                         )
@@ -238,10 +289,7 @@ fun SettingsSubGroupHeader(
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         if (showTopDivider) {
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f),
-                modifier = Modifier.padding(top = 2.dp)
-            )
+            SettingsSoftDivider()
         }
         Text(
             text = title,
@@ -262,29 +310,34 @@ fun SettingsOptionTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val reduceMotion = LocalReduceMotion.current
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.78f)
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.36f)
+        },
+        animationSpec = tween(if (reduceMotion) 0 else 180),
+        label = "option_tile_bg"
+    )
     Surface(
         modifier = modifier
+            .heightIn(min = 52.dp)
             .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick),
-        color = if (selected) {
-            MaterialTheme.colorScheme.secondaryContainer
+            .clickable(onClick = onClick)
+            .tactilePressScale(),
+        color = bgColor,
+        border = if (selected) {
+            BorderStroke(1.2.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.65f))
         } else {
-            MaterialTheme.colorScheme.background
+            ambientCardBorder()
         },
-        border = BorderStroke(
-            width = if (selected) 2.dp else 1.dp,
-            color = if (selected) {
-                MaterialTheme.colorScheme.secondary
-            } else {
-                MaterialTheme.colorScheme.outline
-            }
-        ),
         shape = RoundedCornerShape(14.dp)
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Icon(
                 imageVector = if (selected) Icons.Outlined.CheckCircle else icon,
@@ -327,23 +380,28 @@ fun SettingsBadgeTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val reduceMotion = LocalReduceMotion.current
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.78f)
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.36f)
+        },
+        animationSpec = tween(if (reduceMotion) 0 else 180),
+        label = "badge_tile_bg"
+    )
     Surface(
         modifier = modifier
+            .heightIn(min = 52.dp)
             .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick),
-        color = if (selected) {
-            MaterialTheme.colorScheme.secondaryContainer
+            .clickable(onClick = onClick)
+            .tactilePressScale(),
+        color = bgColor,
+        border = if (selected) {
+            BorderStroke(1.2.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.65f))
         } else {
-            MaterialTheme.colorScheme.background
+            ambientCardBorder()
         },
-        border = BorderStroke(
-            width = if (selected) 2.dp else 1.dp,
-            color = if (selected) {
-                MaterialTheme.colorScheme.secondary
-            } else {
-                MaterialTheme.colorScheme.outline
-            }
-        ),
         shape = RoundedCornerShape(14.dp)
     ) {
         Column(
@@ -355,7 +413,7 @@ fun SettingsBadgeTile(
                 color = if (selected) {
                     MaterialTheme.colorScheme.secondary
                 } else {
-                    MaterialTheme.colorScheme.surfaceVariant
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f)
                 },
                 shape = RoundedCornerShape(8.dp)
             ) {
@@ -397,10 +455,10 @@ fun SettingsSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = 50.dp)
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onToggle)
-            .padding(vertical = 4.dp)
+            .padding(horizontal = 4.dp, vertical = 4.dp)
             .testTag(testTag),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -410,7 +468,7 @@ fun SettingsSwitchRow(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
             if (subtitle.isNotBlank()) {
                 Text(
@@ -420,7 +478,7 @@ fun SettingsSwitchRow(
                 )
             }
         }
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         Switch(
             checked = checked,
             onCheckedChange = { onToggle() }
@@ -452,15 +510,15 @@ fun SettingsMoneyPresetEditor(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.background,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
+        border = ambientCardBorder(),
         shape = RoundedCornerShape(14.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(11.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -487,11 +545,11 @@ fun SettingsMoneyPresetEditor(
                         .clip(RoundedCornerShape(8.dp))
                         .clickable(onClick = onResetToDefaults)
                         .testTag("${testTagPrefix}_reset"),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f),
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -518,8 +576,8 @@ fun SettingsMoneyPresetEditor(
             ) {
                 presets.forEach { amountDh ->
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = ambientCardBorder(),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
@@ -527,7 +585,7 @@ fun SettingsMoneyPresetEditor(
                             .testTag("${testTagPrefix}_chip_${CurrencyFormatter.formatAmountPlain(amountDh)}")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -541,7 +599,7 @@ fun SettingsMoneyPresetEditor(
                                 imageVector = Icons.Outlined.Close,
                                 contentDescription = "حذف",
                                 tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(13.dp)
+                                modifier = Modifier.size(14.dp)
                             )
                         }
                     }
@@ -577,15 +635,14 @@ fun SettingsMoneyPresetEditor(
                         .weight(1f)
                         .testTag("${testTagPrefix}_input")
                 )
+                val canSubmit = (draftValue.replace(',', '.').toDoubleOrNull() ?: 0.0) > 0.0
                 Surface(
                     modifier = Modifier
                         .height(48.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .clickable(enabled = (draftValue.replace(',', '.').toDoubleOrNull() ?: 0.0) > 0.0) {
-                            submitDraft()
-                        }
+                        .clickable(enabled = canSubmit) { submitDraft() }
                         .testTag("${testTagPrefix}_add_button"),
-                    color = if ((draftValue.replace(',', '.').toDoubleOrNull() ?: 0.0) > 0.0) {
+                    color = if (canSubmit) {
                         MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.surfaceVariant
@@ -593,14 +650,14 @@ fun SettingsMoneyPresetEditor(
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Add,
                             contentDescription = "إضافة",
-                            tint = if ((draftValue.replace(',', '.').toDoubleOrNull() ?: 0.0) > 0.0) {
+                            tint = if (canSubmit) {
                                 MaterialTheme.colorScheme.onPrimary
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
@@ -610,7 +667,7 @@ fun SettingsMoneyPresetEditor(
                         Text(
                             text = "إضافة",
                             style = MaterialTheme.typography.labelLarge,
-                            color = if ((draftValue.replace(',', '.').toDoubleOrNull() ?: 0.0) > 0.0) {
+                            color = if (canSubmit) {
                                 MaterialTheme.colorScheme.onPrimary
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant

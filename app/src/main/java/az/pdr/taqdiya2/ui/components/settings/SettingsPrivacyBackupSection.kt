@@ -1,5 +1,12 @@
 package az.pdr.taqdiya2.ui.components.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,12 +17,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Backspace
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
@@ -23,7 +32,6 @@ import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -43,6 +51,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import az.pdr.taqdiya2.data.local.AppSettingsEntity
+import az.pdr.taqdiya2.ui.theme.LocalReduceMotion
+import az.pdr.taqdiya2.ui.theme.ambientCardBorder
+import az.pdr.taqdiya2.ui.theme.tactilePressScale
 
 @Composable
 fun SettingsPrivacyBackupSectionContent(
@@ -52,30 +63,20 @@ fun SettingsPrivacyBackupSectionContent(
 ) {
     var showPinEditor by remember { mutableStateOf(false) }
     var draftPin by remember { mutableStateOf("") }
+    val reduceMotion = LocalReduceMotion.current
 
-    // 1. الخصوصية والقفل
-    SettingsSubGroupHeader(title = "الخصوصية والقفل", showTopDivider = false)
-
-    // Privacy Eye + Scope
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("toggle_privacy_mask_card"),
-        color = MaterialTheme.colorScheme.background,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
-        shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+        // 1. عين الخصوصية
+        SettingsGroupCard(title = "الخصوصية والقفل") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .clickable(onClick = callbacks.onTogglePrivacyMask),
+                    .clickable(onClick = callbacks.onTogglePrivacyMask)
+                    .testTag("toggle_privacy_mask_card"),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -86,7 +87,7 @@ fun SettingsPrivacyBackupSectionContent(
                     Box(
                         modifier = Modifier
                             .size(40.dp)
-                            .clip(RoundedCornerShape(11.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .background(MaterialTheme.colorScheme.tertiaryContainer),
                         contentAlignment = Alignment.Center
                     ) {
@@ -98,18 +99,16 @@ fun SettingsPrivacyBackupSectionContent(
                             },
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(21.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            text = "عين الخصوصية (إخفاء المبالغ بـ ***)",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = "عين الخصوصية (إخفاء المبالغ بـ ***)",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
                 Switch(
                     checked = settings.privacyMaskAmounts,
@@ -117,10 +116,10 @@ fun SettingsPrivacyBackupSectionContent(
                 )
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
+            SettingsSoftDivider()
 
             Text(
-                text = "نطاق الإخفاء عند التفعيل:",
+                text = "نطاق الإخفاء عند التفعيل",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.Bold
@@ -132,27 +131,44 @@ fun SettingsPrivacyBackupSectionContent(
             ) {
                 val isAllSelected = !settings.privacyMaskPocketOnly
                 val isPocketOnlySelected = settings.privacyMaskPocketOnly
+                val allBg by animateColorAsState(
+                    targetValue = if (isAllSelected) {
+                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.36f)
+                    },
+                    animationSpec = tween(if (reduceMotion) 0 else 180),
+                    label = "privacy_all_bg"
+                )
+                val pocketBg by animateColorAsState(
+                    targetValue = if (isPocketOnlySelected) {
+                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.36f)
+                    },
+                    animationSpec = tween(if (reduceMotion) 0 else 180),
+                    label = "privacy_pocket_bg"
+                )
 
                 Surface(
                     modifier = Modifier
                         .weight(1f)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .clickable { callbacks.onUpdatePrivacyMaskPocketOnly(false) }
+                        .tactilePressScale()
                         .testTag("privacy_scope_all_button"),
-                    color = if (isAllSelected) {
-                        MaterialTheme.colorScheme.tertiaryContainer
+                    color = allBg,
+                    border = if (isAllSelected) {
+                        BorderStroke(1.2.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.65f))
                     } else {
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                        ambientCardBorder()
                     },
-                    border = BorderStroke(
-                        width = if (isAllSelected) 1.5.dp else 1.dp,
-                        color = if (isAllSelected) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline
-                    ),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Column(
+                    Box(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "المبالغ كلها",
@@ -171,23 +187,22 @@ fun SettingsPrivacyBackupSectionContent(
                 Surface(
                     modifier = Modifier
                         .weight(1f)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .clickable { callbacks.onUpdatePrivacyMaskPocketOnly(true) }
+                        .tactilePressScale()
                         .testTag("privacy_scope_pocket_only_button"),
-                    color = if (isPocketOnlySelected) {
-                        MaterialTheme.colorScheme.tertiaryContainer
+                    color = pocketBg,
+                    border = if (isPocketOnlySelected) {
+                        BorderStroke(1.2.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.65f))
                     } else {
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                        ambientCardBorder()
                     },
-                    border = BorderStroke(
-                        width = if (isPocketOnlySelected) 1.5.dp else 1.dp,
-                        color = if (isPocketOnlySelected) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline
-                    ),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Column(
+                    Box(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "الجيب فقط",
@@ -204,21 +219,9 @@ fun SettingsPrivacyBackupSectionContent(
                 }
             }
         }
-    }
 
-    // 2. PIN Lock Protection
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.background,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
-        shape = RoundedCornerShape(14.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+        // 2. قفل التطبيق برمز سري
+        SettingsGroupCard {
             val hasPin = settings.pinCode.isNotBlank()
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -227,7 +230,7 @@ fun SettingsPrivacyBackupSectionContent(
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .clip(RoundedCornerShape(11.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center
                 ) {
@@ -235,10 +238,10 @@ fun SettingsPrivacyBackupSectionContent(
                         imageVector = if (hasPin) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(21.dp)
                     )
                 }
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "قفل التطبيق برمز سري (PIN)",
@@ -320,10 +323,12 @@ fun SettingsPrivacyBackupSectionContent(
                         }
                     }
                 }
-            } else {
+            }
+
+            val renderPinPad: @Composable () -> Unit = {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Column(
@@ -347,14 +352,11 @@ fun SettingsPrivacyBackupSectionContent(
                                 Surface(
                                     modifier = Modifier.size(48.dp),
                                     color = MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(
-                                        width = if (charStr.isNotEmpty()) 2.dp else 1.dp,
-                                        color = if (charStr.isNotEmpty()) {
-                                            MaterialTheme.colorScheme.secondary
-                                        } else {
-                                            MaterialTheme.colorScheme.outline
-                                        }
-                                    ),
+                                    border = if (charStr.isNotEmpty()) {
+                                        BorderStroke(1.5.dp, MaterialTheme.colorScheme.secondary)
+                                    } else {
+                                        ambientCardBorder()
+                                    },
                                     shape = RoundedCornerShape(12.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
@@ -397,9 +399,10 @@ fun SettingsPrivacyBackupSectionContent(
                                                     }
                                                 }
                                             }
+                                            .tactilePressScale()
                                             .testTag("pin_setup_key_$key"),
                                         color = MaterialTheme.colorScheme.surface,
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                        border = ambientCardBorder(),
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
@@ -471,49 +474,72 @@ fun SettingsPrivacyBackupSectionContent(
                     }
                 }
             }
-        }
-    }
 
-    // 2. النسخ الاحتياطي وودجت الشاشة
-    SettingsSubGroupHeader(title = "النسخ الاحتياطي وودجت الشاشة")
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = callbacks.onOpenBackupRestore)
-            .testTag("settings_open_backup_restore_card"),
-        color = MaterialTheme.colorScheme.background,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
-        shape = RoundedCornerShape(14.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(MaterialTheme.colorScheme.secondaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Backup,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.size(22.dp)
-                )
+            if (reduceMotion) {
+                if (showPinEditor) renderPinPad()
+            } else {
+                AnimatedVisibility(
+                    visible = showPinEditor,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    renderPinPad()
+                }
             }
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "النسخ الاحتياطي وودجت الشاشة",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold
+        }
+
+        // 3. النسخ الاحتياطي وودجت الشاشة
+        SettingsGroupCard(title = "النسخ الاحتياطي وودجت الشاشة") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(onClick = callbacks.onOpenBackupRestore)
+                    .tactilePressScale()
+                    .padding(vertical = 4.dp)
+                    .testTag("settings_open_backup_restore_card"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.secondaryContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Backup,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "النسخ الاحتياطي وودجت الشاشة",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "حفظ واسترجاع البيانات وتخصيص شفافية الودجت",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                    contentDescription = "فتح",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp)
                 )
             }
         }

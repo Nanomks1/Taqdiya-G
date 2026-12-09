@@ -67,10 +67,7 @@ import az.pdr.taqdiya2.data.local.AppDatabase
 import az.pdr.taqdiya2.data.local.AppSettingsEntity
 import az.pdr.taqdiya2.data.local.ShoppingItemEntity
 import az.pdr.taqdiya2.data.repository.TaqdiyaRepository
-import az.pdr.taqdiya2.ui.components.AllItemsPriceTrackerDialog
 import az.pdr.taqdiya2.ui.components.AppSettingsSheet
-import az.pdr.taqdiya2.ui.components.BackupRestoreDialog
-import az.pdr.taqdiya2.ui.components.DictionaryDialog
 import az.pdr.taqdiya2.ui.components.EditShoppingItemDialog
 import az.pdr.taqdiya2.ui.components.GlobalTactileSnackbarHost
 import az.pdr.taqdiya2.ui.components.ItemPriceHistorySheet
@@ -82,8 +79,6 @@ import az.pdr.taqdiya2.ui.components.ShareDialogTab
 import az.pdr.taqdiya2.ui.components.ShareListDialog
 import az.pdr.taqdiya2.ui.components.ToolsMenuDialog
 import az.pdr.taqdiya2.ui.components.TopPocketBar
-import az.pdr.taqdiya2.ui.components.TrashBinDialog
-import az.pdr.taqdiya2.ui.components.VendorManagerDialog
 import az.pdr.taqdiya2.ui.components.settings.SettingsHubCallbacks
 import az.pdr.taqdiya2.ui.components.settings.SettingsSection
 import az.pdr.taqdiya2.ui.screens.AtVendorScreen
@@ -273,35 +268,13 @@ fun TaqdiyaApp(
     var showPassingExpenseSheet by rememberSaveable { mutableStateOf(false) }
     var showToolsMenuDialog by rememberSaveable { mutableStateOf(false) }
     var showBudgetDialog by rememberSaveable { mutableStateOf(false) }
-    var showDictionaryDialog by rememberSaveable { mutableStateOf(false) }
-    var showPriceTrackerDialog by rememberSaveable { mutableStateOf(false) }
-    var showVendorManagerDialog by rememberSaveable { mutableStateOf(false) }
     var showShareDialog by rememberSaveable { mutableStateOf(false) }
     var shareDialogStartsOnImport by rememberSaveable { mutableStateOf(false) }
     var showSettingsSheet by rememberSaveable { mutableStateOf(false) }
-    var settingsInitialSection by rememberSaveable { mutableStateOf(SettingsSection.APPEARANCE) }
-    var showTrashBinDialog by rememberSaveable { mutableStateOf(false) }
-    var showBackupRestoreDialog by rememberSaveable { mutableStateOf(false) }
+    var settingsDirectSection by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
     var isPrepSearchVisible by rememberSaveable { mutableStateOf(false) }
     var editingShoppingItem by remember { mutableStateOf<ShoppingItemEntity?>(null) }
     var priceHistoryTarget by remember { mutableStateOf<Triple<String, Long, Double>?>(null) }
-
-    // Parent menu stack tracking so pressing Back or Close inside a nested tool/setting returns to its parent menu
-    var returnMenuAfterSubDialog by rememberSaveable { mutableStateOf<String?>(null) }
-
-    fun closeSubDialogAndRestoreParent(closeAction: () -> Unit) {
-        closeAction()
-        when (returnMenuAfterSubDialog) {
-            "SETTINGS" -> {
-                returnMenuAfterSubDialog = null
-                showSettingsSheet = true
-            }
-            "TOOLS" -> {
-                returnMenuAfterSubDialog = null
-                showToolsMenuDialog = true
-            }
-        }
-    }
 
     var lastBackPressTime by remember { mutableLongStateOf(0L) }
 
@@ -319,18 +292,13 @@ fun TaqdiyaApp(
         val (dest, vendorId) = nav
         showToolsMenuDialog = false
         showSettingsSheet = false
-        showBackupRestoreDialog = false
+        settingsDirectSection = null
         showShareDialog = false
-        showVendorManagerDialog = false
-        showDictionaryDialog = false
-        showPriceTrackerDialog = false
-        showTrashBinDialog = false
         showQuickAddPad = false
         showPassingExpenseSheet = false
         showBudgetDialog = false
         editingShoppingItem = null
         priceHistoryTarget = null
-        returnMenuAfterSubDialog = null
 
         when (dest) {
             WidgetContracts.DEST_QUICK_ADD -> {
@@ -425,23 +393,16 @@ fun TaqdiyaApp(
         }
     }
 
-    // Double-Back to Exit & Hierarchical Sub-Menu Back Navigation
+    // Double-Back to Exit & Hierarchical Back Navigation
     BackHandler {
         when {
             uiState.isPinLocked -> onExitApp()
             priceHistoryTarget != null -> priceHistoryTarget = null
             editingShoppingItem != null -> editingShoppingItem = null
-            showBackupRestoreDialog -> closeSubDialogAndRestoreParent { showBackupRestoreDialog = false }
-            showTrashBinDialog -> closeSubDialogAndRestoreParent { showTrashBinDialog = false }
-            showPassingExpenseSheet -> closeSubDialogAndRestoreParent { showPassingExpenseSheet = false }
-            showPriceTrackerDialog -> closeSubDialogAndRestoreParent { showPriceTrackerDialog = false }
-            showDictionaryDialog -> closeSubDialogAndRestoreParent { showDictionaryDialog = false }
-            showVendorManagerDialog -> closeSubDialogAndRestoreParent { showVendorManagerDialog = false }
-            showShareDialog -> closeSubDialogAndRestoreParent { showShareDialog = false }
-            showSettingsSheet -> showSettingsSheet = false
+            showPassingExpenseSheet -> showPassingExpenseSheet = false
+            showShareDialog -> showShareDialog = false
             showQuickAddPad -> showQuickAddPad = false
             showBudgetDialog -> showBudgetDialog = false
-            showToolsMenuDialog -> showToolsMenuDialog = false
             selectedTab != 0 -> selectedTab = 0
             else -> {
                 val now = System.currentTimeMillis()
@@ -475,6 +436,7 @@ fun TaqdiyaApp(
         uiState.shoppingItems.count { !it.isDeleted && it.isPurchased }
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -493,14 +455,13 @@ fun TaqdiyaApp(
                 showPreDepartureEstimate = selectedTab == 0 && uiState.appSettings.showPreDepartureEstimateStrip,
                 onTogglePrivacyMask = viewModel::togglePrivacyMask,
                 onOpenSettingsClick = {
-                    settingsInitialSection = SettingsSection.APPEARANCE
+                    settingsDirectSection = null
                     showSettingsSheet = true
                 },
                 onEditBudgetClick = { showBudgetDialog = true },
                 onOpenToolsSheetClick = { showToolsMenuDialog = true },
                 onShareListClick = {
                     shareDialogStartsOnImport = false
-                    returnMenuAfterSubDialog = null
                     showShareDialog = true
                 }
             )
@@ -656,7 +617,6 @@ fun TaqdiyaApp(
                         onResetVendorPaymentAndBasket = viewModel::resetVendorPaymentAndBasket,
                         onUpdateVendorPendingBalance = viewModel::updateVendorPendingBalance,
                         onOpenPassingExpenseClick = {
-                            returnMenuAfterSubDialog = null
                             showPassingExpenseSheet = true
                         },
                         onOpenItemPriceHistory = { itemName, vendorId, fallbackDh ->
@@ -670,8 +630,7 @@ fun TaqdiyaApp(
                             showQuickAddPad = true
                         },
                         onOpenMarketCalculatorSettings = {
-                            settingsInitialSection = SettingsSection.MARKET_CALC
-                            returnMenuAfterSubDialog = null
+                            settingsDirectSection = SettingsSection.MARKET_CALC
                             showSettingsSheet = true
                         },
                         onMoveMarketVendorOrder = viewModel::moveVendorOrder,
@@ -685,7 +644,6 @@ fun TaqdiyaApp(
                     PocketAuditScreen(
                         uiState = uiState,
                         onOpenPassingExpenseClick = {
-                            returnMenuAfterSubDialog = null
                             showPassingExpenseSheet = true
                         },
                         onDeletePassingExpense = viewModel::deletePassingExpense,
@@ -714,6 +672,115 @@ fun TaqdiyaApp(
             }
         }
     }
+
+    // Full-screen animated Tools Hub overlay
+    ToolsMenuDialog(
+        visible = showToolsMenuDialog,
+        uiState = uiState,
+        onDismiss = { showToolsMenuDialog = false },
+        onOpenPassingExpense = { showPassingExpenseSheet = true },
+        onPerformUndo = { undoAction ->
+            snackbarHostState.currentSnackbarData?.dismiss()
+            viewModel.performUndo(undoAction)
+        },
+        onDismissUndo = {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            viewModel.dismissActiveUndo()
+        },
+        onAddVendor = viewModel::addVendor,
+        onUpdateVendor = viewModel::updateVendor,
+        onMoveVendor = viewModel::moveVendorOrder,
+        onDeleteVendor = viewModel::deleteVendor,
+        onAddDictionaryEntry = viewModel::addDictionaryEntry,
+        onRenameDictionaryEntry = viewModel::renameDictionaryEntry,
+        onMergeDictionaryEntries = viewModel::mergeDictionaryEntries,
+        onDeleteDictionaryEntry = viewModel::deleteDictionaryEntry,
+        onSelectItemForHistory = { dictItem ->
+            priceHistoryTarget = Triple(
+                dictItem.name,
+                dictItem.defaultVendorId,
+                dictItem.lastPriceDirhams
+            )
+        },
+        onRestoreShoppingItem = viewModel::restoreFromTrashShoppingItem,
+        onRestorePassingExpense = viewModel::restoreFromTrashPassingExpense,
+        onRestoreVendor = viewModel::restoreFromTrashVendor,
+        onPermanentDeleteShoppingItem = viewModel::permanentlyDeleteFromTrashShoppingItem,
+        onPermanentDeletePassingExpense = viewModel::permanentlyDeleteFromTrashPassingExpense,
+        onPermanentDeleteVendor = viewModel::permanentlyDeleteFromTrashVendor,
+        onEmptyAllTrash = viewModel::emptyAllTrash,
+        onMessageCopied = { msg ->
+            coroutineScope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(msg, duration = SnackbarDuration.Short)
+            }
+        },
+        onImportCandidates = viewModel::importWhatsAppCandidates
+    )
+
+    // Full-screen animated Settings Hub overlay
+    val settingsCallbacks = remember(viewModel) {
+        SettingsHubCallbacks(
+            onUpdateThemeMode = viewModel::updateThemeMode,
+            onUpdateUiScaleMode = viewModel::updateUiScaleMode,
+            onUpdateColorPalette = viewModel::updateColorPalette,
+            onUpdateAnimationMode = viewModel::updateAnimationMode,
+            onUpdateFontFamilyKey = viewModel::updateFontFamilyKey,
+            onToggleHapticFeedbackEnabled = viewModel::toggleHapticFeedbackEnabled,
+            onToggleAutoLinkMoneyToFixed = viewModel::toggleAutoLinkMoneyToFixed,
+            onToggleAutoLinkCountToCount = viewModel::toggleAutoLinkCountToCount,
+            onToggleAutoLinkWeightToWeight = viewModel::toggleAutoLinkWeightToWeight,
+            onUpdateDefaultPricingTab = viewModel::updateDefaultPricingTab,
+            onUpdateDefaultPricingCurrencyInRials = viewModel::updateDefaultPricingCurrencyInRials,
+            onAddUnitToPricingTab = viewModel::addUnitToPricingTab,
+            onRemoveUnitFromPricingTab = viewModel::removeUnitFromPricingTab,
+            onResetPricingTabUnitsToDefaults = viewModel::resetPricingTabUnitsToDefaults,
+            onToggleEnableQuickFixedBuyButton = viewModel::toggleEnableQuickFixedBuyButton,
+            onToggleAutoKeepScreenAwakeInMarket = viewModel::toggleAutoKeepScreenAwakeInMarket,
+            onToggleShowCleaningFeeOption = viewModel::toggleShowCleaningFeeOption,
+            onToggleAutoSettleVendorPendingBalance = viewModel::toggleAutoSettleVendorPendingBalance,
+            onToggleShowPriceTrendBadges = viewModel::toggleShowPriceTrendBadges,
+            onUpdatePriceTrendThresholdPercent = viewModel::updatePriceTrendThresholdPercent,
+            onUpdatePriceTrendUseLastAsBaseline = viewModel::updatePriceTrendUseLastAsBaseline,
+            onAddMoneyPreset = viewModel::addMoneyPreset,
+            onRemoveMoneyPreset = viewModel::removeMoneyPreset,
+            onResetMoneyPresetsToDefault = viewModel::resetMoneyPresetsToDefault,
+            onToggleShowRial = viewModel::toggleShowRial,
+            onUpdateFrequentChipsLimit = viewModel::updateFrequentChipsLimit,
+            onToggleShowPreDepartureEstimateStrip = viewModel::toggleShowPreDepartureEstimateStrip,
+            onSetQuickCaptureNotificationEnabled = viewModel::setQuickCaptureNotificationEnabled,
+            onUpdateStartupTabMode = viewModel::updateStartupTabMode,
+            onUpdateDefaultRoundTitle = viewModel::updateDefaultRoundTitle,
+            onToggleAutoDateRoundTitle = viewModel::toggleAutoDateRoundTitle,
+            onToggleDefaultRolloverUnpurchased = viewModel::toggleDefaultRolloverUnpurchased,
+            onToggleAutoCarryoverLeftoverPocket = viewModel::toggleAutoCarryoverLeftoverPocket,
+            onUpdateTrashRetentionDays = viewModel::updateTrashRetentionDays,
+            onToggleShareIncludeEstimatedPrices = viewModel::toggleShareIncludeEstimatedPrices,
+            onUpdateShareBulletStyle = viewModel::updateShareBulletStyle,
+            onTogglePrivacyMask = viewModel::togglePrivacyMask,
+            onUpdatePrivacyMaskPocketOnly = viewModel::updatePrivacyMaskPocketOnly,
+            onSetPinCode = viewModel::setOrUpdatePinCode,
+            onRemovePinCode = viewModel::removePinCode,
+            onLockAppNow = viewModel::lockAppNow,
+            onOpenBackupRestore = {}
+        )
+    }
+
+    AppSettingsSheet(
+        visible = showSettingsSheet,
+        settings = uiState.appSettings,
+        callbacks = settingsCallbacks,
+        uiState = uiState,
+        onExportBackupJson = viewModel::exportBackupJson,
+        onImportBackupJson = viewModel::importBackupJson,
+        onNotifyMessage = viewModel::notifyStatusMessage,
+        onUpdateWidgetBackgroundOpacity = viewModel::updateWidgetBackgroundOpacity,
+        directSection = settingsDirectSection,
+        onDismiss = {
+            showSettingsSheet = false
+            settingsDirectSection = null
+        }
+    )
 
     if (showQuickAddPad) {
         QuickAddPadSheet(
@@ -750,48 +817,7 @@ fun TaqdiyaApp(
     if (showPassingExpenseSheet) {
         PassingExpenseSheet(
             onAddExpense = viewModel::addPassingExpense,
-            onDismiss = { closeSubDialogAndRestoreParent { showPassingExpenseSheet = false } }
-        )
-    }
-
-    if (showToolsMenuDialog) {
-        ToolsMenuDialog(
-            vendorsCount = uiState.vendors.size,
-            dictionaryCount = uiState.dictionaryItems.size,
-            priceHistoryCount = uiState.priceHistory.size,
-            totalTrashCount = uiState.totalTrashCount,
-            onDismiss = { showToolsMenuDialog = false },
-            onOpenPriceTracker = {
-                showToolsMenuDialog = false
-                returnMenuAfterSubDialog = "TOOLS"
-                showPriceTrackerDialog = true
-            },
-            onOpenPassingExpense = {
-                showToolsMenuDialog = false
-                returnMenuAfterSubDialog = "TOOLS"
-                showPassingExpenseSheet = true
-            },
-            onOpenDictionary = {
-                showToolsMenuDialog = false
-                returnMenuAfterSubDialog = "TOOLS"
-                showDictionaryDialog = true
-            },
-            onOpenVendors = {
-                showToolsMenuDialog = false
-                returnMenuAfterSubDialog = "TOOLS"
-                showVendorManagerDialog = true
-            },
-            onOpenShare = {
-                showToolsMenuDialog = false
-                shareDialogStartsOnImport = false
-                returnMenuAfterSubDialog = "TOOLS"
-                showShareDialog = true
-            },
-            onOpenTrashBin = {
-                showToolsMenuDialog = false
-                returnMenuAfterSubDialog = "TOOLS"
-                showTrashBinDialog = true
-            }
+            onDismiss = { showPassingExpenseSheet = false }
         )
     }
 
@@ -810,64 +836,6 @@ fun TaqdiyaApp(
         )
     }
 
-    if (showPriceTrackerDialog) {
-        AllItemsPriceTrackerDialog(
-            dictionaryItems = uiState.dictionaryItems,
-            priceHistory = uiState.priceHistory,
-            thresholdPercent = uiState.appSettings.priceTrendThresholdPercent,
-            useLastAsBaseline = uiState.appSettings.priceTrendUseLastAsBaseline,
-            onSelectItemForHistory = { dictItem ->
-                priceHistoryTarget = Triple(
-                    dictItem.name,
-                    dictItem.defaultVendorId,
-                    dictItem.lastPriceDirhams
-                )
-            },
-            onDismiss = { closeSubDialogAndRestoreParent { showPriceTrackerDialog = false } }
-        )
-    }
-
-    if (showDictionaryDialog) {
-        DictionaryDialog(
-            dictionaryItems = uiState.dictionaryItems,
-            vendors = uiState.vendors,
-            activeUndo = uiState.activeUndo,
-            onPerformUndo = { undoAction ->
-                snackbarHostState.currentSnackbarData?.dismiss()
-                viewModel.performUndo(undoAction)
-            },
-            onDismissUndo = {
-                snackbarHostState.currentSnackbarData?.dismiss()
-                viewModel.dismissActiveUndo()
-            },
-            onAddEntry = viewModel::addDictionaryEntry,
-            onRenameEntry = viewModel::renameDictionaryEntry,
-            onMergeEntries = viewModel::mergeDictionaryEntries,
-            onDeleteEntry = viewModel::deleteDictionaryEntry,
-            onDismiss = { closeSubDialogAndRestoreParent { showDictionaryDialog = false } }
-        )
-    }
-
-    if (showVendorManagerDialog) {
-        VendorManagerDialog(
-            vendors = uiState.vendors,
-            activeUndo = uiState.activeUndo,
-            onPerformUndo = { undoAction ->
-                snackbarHostState.currentSnackbarData?.dismiss()
-                viewModel.performUndo(undoAction)
-            },
-            onDismissUndo = {
-                snackbarHostState.currentSnackbarData?.dismiss()
-                viewModel.dismissActiveUndo()
-            },
-            onAddVendor = viewModel::addVendor,
-            onUpdateVendor = viewModel::updateVendor,
-            onMoveVendor = viewModel::moveVendorOrder,
-            onDeleteVendor = viewModel::deleteVendor,
-            onDismiss = { closeSubDialogAndRestoreParent { showVendorManagerDialog = false } }
-        )
-    }
-
     if (showShareDialog) {
         ShareListDialog(
             vendors = uiState.vendors,
@@ -876,7 +844,7 @@ fun TaqdiyaApp(
             priceHistory = uiState.priceHistory,
             appSettings = uiState.appSettings,
             initialTab = if (shareDialogStartsOnImport) ShareDialogTab.IMPORT else ShareDialogTab.EXPORT,
-            onDismiss = { closeSubDialogAndRestoreParent { showShareDialog = false } },
+            onDismiss = { showShareDialog = false },
             onMessageCopied = { msg ->
                 coroutineScope.launch {
                     snackbarHostState.currentSnackbarData?.dismiss()
@@ -884,94 +852,6 @@ fun TaqdiyaApp(
                 }
             },
             onImportCandidates = viewModel::importWhatsAppCandidates
-        )
-    }
-
-    if (showSettingsSheet) {
-        val settingsCallbacks = remember(viewModel) {
-            SettingsHubCallbacks(
-                onUpdateThemeMode = viewModel::updateThemeMode,
-                onUpdateUiScaleMode = viewModel::updateUiScaleMode,
-                onUpdateColorPalette = viewModel::updateColorPalette,
-                onUpdateAnimationMode = viewModel::updateAnimationMode,
-                onUpdateFontFamilyKey = viewModel::updateFontFamilyKey,
-                onToggleHapticFeedbackEnabled = viewModel::toggleHapticFeedbackEnabled,
-                onToggleAutoLinkMoneyToFixed = viewModel::toggleAutoLinkMoneyToFixed,
-                onToggleAutoLinkCountToCount = viewModel::toggleAutoLinkCountToCount,
-                onToggleAutoLinkWeightToWeight = viewModel::toggleAutoLinkWeightToWeight,
-                onUpdateDefaultPricingTab = viewModel::updateDefaultPricingTab,
-                onUpdateDefaultPricingCurrencyInRials = viewModel::updateDefaultPricingCurrencyInRials,
-                onAddUnitToPricingTab = viewModel::addUnitToPricingTab,
-                onRemoveUnitFromPricingTab = viewModel::removeUnitFromPricingTab,
-                onResetPricingTabUnitsToDefaults = viewModel::resetPricingTabUnitsToDefaults,
-                onToggleEnableQuickFixedBuyButton = viewModel::toggleEnableQuickFixedBuyButton,
-                onToggleAutoKeepScreenAwakeInMarket = viewModel::toggleAutoKeepScreenAwakeInMarket,
-                onToggleShowCleaningFeeOption = viewModel::toggleShowCleaningFeeOption,
-                onToggleAutoSettleVendorPendingBalance = viewModel::toggleAutoSettleVendorPendingBalance,
-                onToggleShowPriceTrendBadges = viewModel::toggleShowPriceTrendBadges,
-                onUpdatePriceTrendThresholdPercent = viewModel::updatePriceTrendThresholdPercent,
-                onUpdatePriceTrendUseLastAsBaseline = viewModel::updatePriceTrendUseLastAsBaseline,
-                onAddMoneyPreset = viewModel::addMoneyPreset,
-                onRemoveMoneyPreset = viewModel::removeMoneyPreset,
-                onResetMoneyPresetsToDefault = viewModel::resetMoneyPresetsToDefault,
-                onToggleShowRial = viewModel::toggleShowRial,
-                onUpdateFrequentChipsLimit = viewModel::updateFrequentChipsLimit,
-                onToggleShowPreDepartureEstimateStrip = viewModel::toggleShowPreDepartureEstimateStrip,
-                onSetQuickCaptureNotificationEnabled = viewModel::setQuickCaptureNotificationEnabled,
-                onUpdateStartupTabMode = viewModel::updateStartupTabMode,
-                onUpdateDefaultRoundTitle = viewModel::updateDefaultRoundTitle,
-                onToggleAutoDateRoundTitle = viewModel::toggleAutoDateRoundTitle,
-                onToggleDefaultRolloverUnpurchased = viewModel::toggleDefaultRolloverUnpurchased,
-                onToggleAutoCarryoverLeftoverPocket = viewModel::toggleAutoCarryoverLeftoverPocket,
-                onUpdateTrashRetentionDays = viewModel::updateTrashRetentionDays,
-                onToggleShareIncludeEstimatedPrices = viewModel::toggleShareIncludeEstimatedPrices,
-                onUpdateShareBulletStyle = viewModel::updateShareBulletStyle,
-                onTogglePrivacyMask = viewModel::togglePrivacyMask,
-                onUpdatePrivacyMaskPocketOnly = viewModel::updatePrivacyMaskPocketOnly,
-                onSetPinCode = viewModel::setOrUpdatePinCode,
-                onRemovePinCode = viewModel::removePinCode,
-                onLockAppNow = viewModel::lockAppNow,
-                onOpenBackupRestore = {
-                    showSettingsSheet = false
-                    returnMenuAfterSubDialog = "SETTINGS"
-                    showBackupRestoreDialog = true
-                }
-            )
-        }
-        AppSettingsSheet(
-            settings = uiState.appSettings,
-            callbacks = settingsCallbacks,
-            initialExpandedSection = settingsInitialSection,
-            onDismiss = { showSettingsSheet = false }
-        )
-    }
-
-    if (showTrashBinDialog) {
-        TrashBinDialog(
-            deletedItems = uiState.deletedShoppingItems,
-            deletedExpenses = uiState.deletedPassingExpenses,
-            deletedVendors = uiState.deletedVendors,
-            vendors = uiState.vendors,
-            retentionDays = uiState.appSettings.trashRetentionDays,
-            onRestoreShoppingItem = viewModel::restoreFromTrashShoppingItem,
-            onRestorePassingExpense = viewModel::restoreFromTrashPassingExpense,
-            onRestoreVendor = viewModel::restoreFromTrashVendor,
-            onPermanentDeleteShoppingItem = viewModel::permanentlyDeleteFromTrashShoppingItem,
-            onPermanentDeletePassingExpense = viewModel::permanentlyDeleteFromTrashPassingExpense,
-            onPermanentDeleteVendor = viewModel::permanentlyDeleteFromTrashVendor,
-            onEmptyAllTrash = viewModel::emptyAllTrash,
-            onDismiss = { closeSubDialogAndRestoreParent { showTrashBinDialog = false } }
-        )
-    }
-
-    if (showBackupRestoreDialog) {
-        BackupRestoreDialog(
-            uiState = uiState,
-            onExportBackupJson = viewModel::exportBackupJson,
-            onImportBackupJson = viewModel::importBackupJson,
-            onNotifyMessage = viewModel::notifyStatusMessage,
-            onUpdateWidgetBackgroundOpacity = viewModel::updateWidgetBackgroundOpacity,
-            onDismiss = { closeSubDialogAndRestoreParent { showBackupRestoreDialog = false } }
         )
     }
 
@@ -1020,6 +900,7 @@ fun TaqdiyaApp(
             onDeletePriceRecord = viewModel::deletePriceHistoryRecord,
             onDismiss = { priceHistoryTarget = null }
         )
+    }
     }
 }
 

@@ -64,6 +64,8 @@ import az.pdr.taqdiya2.data.local.VendorEntity
 import az.pdr.taqdiya2.ui.theme.TrendHighRed
 import az.pdr.taqdiya2.ui.theme.TrendLowGreen
 import az.pdr.taqdiya2.ui.theme.TrendNormalAmber
+import az.pdr.taqdiya2.ui.theme.ambientCardBorder
+import az.pdr.taqdiya2.ui.theme.tactilePressScale
 import az.pdr.taqdiya2.ui.viewmodel.UndoAction
 import az.pdr.taqdiya2.util.CurrencyFormatter
 import az.pdr.taqdiya2.util.PriceEvaluation
@@ -637,13 +639,14 @@ private fun PriceStatBox(
 }
 
 @Composable
-fun AllItemsPriceTrackerDialog(
+fun AllItemsPriceTrackerContent(
     dictionaryItems: List<DictionaryItemEntity>,
     priceHistory: List<PriceHistoryEntity>,
     thresholdPercent: Int = 5,
     useLastAsBaseline: Boolean = false,
     onSelectItemForHistory: (DictionaryItemEntity) -> Unit,
-    onDismiss: () -> Unit
+    modifier: Modifier = Modifier,
+    isEmbedded: Boolean = true
 ) {
     var searchQuery by remember { mutableStateOf("") }
 
@@ -653,6 +656,131 @@ fun AllItemsPriceTrackerDialog(
         }
     }
 
+    Column(
+        modifier = modifier.then(
+            if (isEmbedded) Modifier.fillMaxWidth() else Modifier.fillMaxWidth()
+        ),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = { Text("ابحث عن سلعة (مطيشة، دجاج، لوبيا...)") },
+            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+
+        LazyColumn(
+            modifier = if (isEmbedded) {
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            } else {
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 380.dp)
+            },
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(filteredItems, key = { "tracker_${it.id}" }) { dictItem ->
+                val itemHistory = priceHistory
+                    .filter { it.normalizedName == dictItem.normalizedName }
+                    .sortedByDescending { it.recordedAt }
+                val latestMode = itemHistory.firstOrNull()?.purchaseMode ?: "WEIGHT"
+                val latestPrice = itemHistory.firstOrNull()?.unitPriceDirhams ?: dictItem.lastPriceDirhams
+                val baselineHistory = if (useLastAsBaseline && itemHistory.size > 1) {
+                    itemHistory.drop(1)
+                } else {
+                    itemHistory
+                }
+                val evaluation = PriceTrendAnalyzer.evaluateItemPrice(
+                    currentUnitPriceDirhams = latestPrice,
+                    purchaseMode = latestMode,
+                    itemHistory = baselineHistory,
+                    fallbackLastPriceDirhams = dictItem.lastPriceDirhams,
+                    thresholdPercent = thresholdPercent,
+                    useLastAsBaseline = useLastAsBaseline
+                )
+
+                val cardShape = RoundedCornerShape(16.dp)
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(cardShape)
+                        .clickable { onSelectItemForHistory(dictItem) }
+                        .tactilePressScale()
+                        .testTag("price_tracker_item_${dictItem.id}"),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = ambientCardBorder(),
+                    shape = cardShape
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = dictItem.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                PriceTrendBadge(evaluation = evaluation)
+                            }
+                            Text(
+                                text = if (evaluation.referenceUsualDirhams > 0.0) {
+                                    "المعتاد: ${CurrencyFormatter.formatDirhams(evaluation.referenceUsualDirhams)} • السجلات: ${itemHistory.size}"
+                                } else {
+                                    "لم يُسجل ثمن بعد"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        if (latestPrice > 0.0) {
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = CurrencyFormatter.formatDirhams(latestPrice),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = CurrencyFormatter.formatRials(latestPrice),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AllItemsPriceTrackerDialog(
+    dictionaryItems: List<DictionaryItemEntity>,
+    priceHistory: List<PriceHistoryEntity>,
+    thresholdPercent: Int = 5,
+    useLastAsBaseline: Boolean = false,
+    onSelectItemForHistory: (DictionaryItemEntity) -> Unit,
+    onDismiss: () -> Unit
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -676,109 +804,14 @@ fun AllItemsPriceTrackerDialog(
             }
         },
         text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = { Text("ابحث عن سلعة (مطيشة، دجاج، لوبيا...)") },
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 380.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(filteredItems, key = { "tracker_${it.id}" }) { dictItem ->
-                        val itemHistory = priceHistory
-                            .filter { it.normalizedName == dictItem.normalizedName }
-                            .sortedByDescending { it.recordedAt }
-                        val latestMode = itemHistory.firstOrNull()?.purchaseMode ?: "WEIGHT"
-                        val latestPrice = itemHistory.firstOrNull()?.unitPriceDirhams ?: dictItem.lastPriceDirhams
-                        val baselineHistory = if (useLastAsBaseline && itemHistory.size > 1) {
-                            itemHistory.drop(1)
-                        } else {
-                            itemHistory
-                        }
-                        val evaluation = PriceTrendAnalyzer.evaluateItemPrice(
-                            currentUnitPriceDirhams = latestPrice,
-                            purchaseMode = latestMode,
-                            itemHistory = baselineHistory,
-                            fallbackLastPriceDirhams = dictItem.lastPriceDirhams,
-                            thresholdPercent = thresholdPercent,
-                            useLastAsBaseline = useLastAsBaseline
-                        )
-
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable { onSelectItemForHistory(dictItem) }
-                                .testTag("price_tracker_item_${dictItem.id}"),
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Text(
-                                            text = dictItem.name,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        PriceTrendBadge(evaluation = evaluation)
-                                    }
-                                    Text(
-                                        text = if (evaluation.referenceUsualDirhams > 0.0) {
-                                            "المعتاد: ${CurrencyFormatter.formatDirhams(evaluation.referenceUsualDirhams)} • السجلات: ${itemHistory.size}"
-                                        } else {
-                                            "لم يُسجل ثمن بعد"
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-
-                                if (latestPrice > 0.0) {
-                                    Column(horizontalAlignment = Alignment.End) {
-                                        Text(
-                                            text = CurrencyFormatter.formatDirhams(latestPrice),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = MaterialTheme.colorScheme.secondary,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            text = CurrencyFormatter.formatRials(latestPrice),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            AllItemsPriceTrackerContent(
+                dictionaryItems = dictionaryItems,
+                priceHistory = priceHistory,
+                thresholdPercent = thresholdPercent,
+                useLastAsBaseline = useLastAsBaseline,
+                onSelectItemForHistory = onSelectItemForHistory,
+                isEmbedded = false
+            )
         },
         confirmButton = {},
         dismissButton = {
@@ -788,3 +821,4 @@ fun AllItemsPriceTrackerDialog(
         }
     )
 }
+

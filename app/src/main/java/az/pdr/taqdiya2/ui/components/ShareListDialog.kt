@@ -4,7 +4,13 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +69,9 @@ import az.pdr.taqdiya2.data.local.DictionaryItemEntity
 import az.pdr.taqdiya2.data.local.PriceHistoryEntity
 import az.pdr.taqdiya2.data.local.ShoppingItemEntity
 import az.pdr.taqdiya2.data.local.VendorEntity
+import az.pdr.taqdiya2.ui.theme.LocalReduceMotion
+import az.pdr.taqdiya2.ui.theme.ambientCardBorder
+import az.pdr.taqdiya2.ui.theme.tactilePressScale
 import az.pdr.taqdiya2.util.CurrencyFormatter
 import az.pdr.taqdiya2.util.ParsedWhatsAppCandidate
 import az.pdr.taqdiya2.util.PendingCostEstimator
@@ -74,20 +83,28 @@ enum class ShareDialogTab {
 }
 
 @Composable
-fun ShareListDialog(
+fun ShareListContent(
     vendors: List<VendorEntity>,
     shoppingItems: List<ShoppingItemEntity>,
     dictionaryItems: List<DictionaryItemEntity> = emptyList(),
     priceHistory: List<PriceHistoryEntity> = emptyList(),
     appSettings: AppSettingsEntity = AppSettingsEntity(),
     initialTab: ShareDialogTab = ShareDialogTab.EXPORT,
-    onDismiss: () -> Unit,
+    onDoneOrClose: () -> Unit,
     onMessageCopied: (String) -> Unit,
-    onImportCandidates: (List<ParsedWhatsAppCandidate>) -> Unit = {}
+    onImportCandidates: (List<ParsedWhatsAppCandidate>) -> Unit = {},
+    modifier: Modifier = Modifier,
+    isEmbedded: Boolean = true,
+    onTabChanged: (ShareDialogTab) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val reduceMotion = LocalReduceMotion.current
     var activeTab by remember(initialTab) { mutableStateOf(initialTab) }
     var selectedVendorId by remember { mutableStateOf<Long?>(null) }
+
+    LaunchedEffect(activeTab) {
+        onTabChanged(activeTab)
+    }
 
     val activeMissingItems = remember(shoppingItems) {
         shoppingItems.filter { !it.isDeleted && !it.isPurchased }
@@ -162,7 +179,6 @@ fun ShareListDialog(
         vendors.associateBy { it.id }
     }
 
-    // Import tab state
     var importRawText by remember { mutableStateOf("") }
     val parsedCandidates = remember(importRawText, vendors, dictionaryItems, activeMissingItems) {
         WhatsAppListParser.parse(
@@ -189,83 +205,85 @@ fun ShareListDialog(
         }
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = if (activeTab == ShareDialogTab.EXPORT) {
-                    "مشاركة قائمة النواقص نصياً"
-                } else {
-                    "استيراد قائمة من نص أو واتساب"
-                },
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Column(
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Calm Segmented Tabs: إرسال قائمة | استيراد نص
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                // Segmented Mode Tabs: إرسال | استيراد
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        val isExport = activeTab == ShareDialogTab.EXPORT
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { activeTab = ShareDialogTab.EXPORT }
-                                .testTag("share_tab_export"),
-                            color = if (isExport) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text(
-                                text = "إرسال قائمة",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isExport) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 8.dp),
-                                maxLines = 1
-                            )
-                        }
+                val isExport = activeTab == ShareDialogTab.EXPORT
+                val exportBg by animateColorAsState(
+                    targetValue = if (isExport) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0f),
+                    animationSpec = tween(if (reduceMotion) 0 else 180),
+                    label = "share_export_bg"
+                )
+                val importBg by animateColorAsState(
+                    targetValue = if (!isExport) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0f),
+                    animationSpec = tween(if (reduceMotion) 0 else 180),
+                    label = "share_import_bg"
+                )
 
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { activeTab = ShareDialogTab.IMPORT }
-                                .testTag("share_tab_import"),
-                            color = if (!isExport) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text(
-                                text = "استيراد نص",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = if (!isExport) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 8.dp),
-                                maxLines = 1
-                            )
-                        }
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 44.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .clickable { activeTab = ShareDialogTab.EXPORT }
+                        .testTag("share_tab_export"),
+                    color = exportBg,
+                    shape = RoundedCornerShape(11.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "إرسال قائمة",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isExport) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 8.dp),
+                            maxLines = 1
+                        )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 44.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .clickable { activeTab = ShareDialogTab.IMPORT }
+                        .testTag("share_tab_import"),
+                    color = importBg,
+                    shape = RoundedCornerShape(11.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "استيراد نص",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (!isExport) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 8.dp),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
 
-                if (activeTab == ShareDialogTab.EXPORT) {
-
-                    // 1. Vendor Filter Strip
+        val renderTabBody: @Composable (ShareDialogTab) -> Unit = { tab ->
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (tab == ShareDialogTab.EXPORT) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -292,10 +310,7 @@ fun ShareListDialog(
                         }
                     }
 
-                    // 2. Selective Item Checkboxes
                     if (visibleItemsForVendor.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-
                         val allVisibleSelected = visibleItemsForVendor.all { checkedItemIds.contains(it.id) }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -329,15 +344,13 @@ fun ShareListDialog(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(4.dp))
-
                         Surface(
                             color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            shape = RoundedCornerShape(14.dp),
+                            border = ambientCardBorder(),
+                            shape = RoundedCornerShape(16.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 76.dp, max = 165.dp)
+                                .heightIn(min = 76.dp, max = if (isEmbedded) 220.dp else 165.dp)
                         ) {
                             Column(
                                 modifier = Modifier
@@ -398,9 +411,6 @@ fun ShareListDialog(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // 3. Editable Share Message Text Field
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -440,8 +450,6 @@ fun ShareListDialog(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(6.dp))
-
                     OutlinedTextField(
                         value = editableText,
                         onValueChange = {
@@ -456,8 +464,6 @@ fun ShareListDialog(
                             .testTag("editable_share_message_input")
                     )
 
-                    Spacer(modifier = Modifier.height(12.dp))
-
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -468,11 +474,14 @@ fun ShareListDialog(
                                 val clip = ClipData.newPlainText("قائمة التقدية", editableText)
                                 clipboard.setPrimaryClip(clip)
                                 onMessageCopied("تم نسخ قائمة التقدية للحافظة")
-                                onDismiss()
+                                onDoneOrClose()
                             },
+                            shape = RoundedCornerShape(14.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .tactilePressScale()
                                 .testTag("copy_share_text_button")
                         ) {
                             Icon(
@@ -496,11 +505,14 @@ fun ShareListDialog(
                                 }
                                 val shareIntent = Intent.createChooser(sendIntent, "مشاركة قائمة التقدية عبر")
                                 context.startActivity(shareIntent)
-                                onDismiss()
+                                onDoneOrClose()
                             },
+                            shape = RoundedCornerShape(14.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .tactilePressScale()
                                 .testTag("send_whatsapp_share_button")
                         ) {
                             Icon(
@@ -531,9 +543,11 @@ fun ShareListDialog(
                                     onMessageCopied("الحافظة فارغة حالياً")
                                 }
                             },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                             modifier = Modifier
                                 .weight(1f)
+                                .heightIn(min = 48.dp)
                                 .testTag("paste_clipboard_whatsapp_button")
                         ) {
                             Icon(
@@ -548,7 +562,9 @@ fun ShareListDialog(
                         if (importRawText.isNotBlank()) {
                             OutlinedButton(
                                 onClick = { importRawText = "" },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Clear,
@@ -560,8 +576,6 @@ fun ShareListDialog(
                             }
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(8.dp))
 
                     OutlinedTextField(
                         value = importRawText,
@@ -578,7 +592,6 @@ fun ShareListDialog(
                     )
 
                     if (parsedCandidates.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(10.dp))
                         val selectedCount = parsedCandidates.count { importSelectionMap[it.key] == true }
 
                         Row(
@@ -608,15 +621,13 @@ fun ShareListDialog(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(4.dp))
-
                         Surface(
                             color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            shape = RoundedCornerShape(14.dp),
+                            border = ambientCardBorder(),
+                            shape = RoundedCornerShape(16.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 72.dp, max = 210.dp)
+                                .heightIn(min = 72.dp, max = if (isEmbedded) 260.dp else 210.dp)
                         ) {
                             Column(
                                 modifier = Modifier
@@ -726,8 +737,6 @@ fun ShareListDialog(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(12.dp))
-
                         Button(
                             onClick = {
                                 val chosen = parsedCandidates.mapNotNull { candidate ->
@@ -742,12 +751,15 @@ fun ShareListDialog(
                                 }
                                 if (chosen.isNotEmpty()) {
                                     onImportCandidates(chosen)
-                                    onDismiss()
+                                    onDoneOrClose()
                                 }
                             },
                             enabled = selectedCount > 0,
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .tactilePressScale()
                                 .testTag("confirm_whatsapp_import_button")
                         ) {
                             Icon(
@@ -762,7 +774,6 @@ fun ShareListDialog(
                             )
                         }
                     } else if (importRawText.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = "لم يتم التعرف على أغراض واضحة في النص المدخل.",
                             style = MaterialTheme.typography.bodySmall,
@@ -771,6 +782,66 @@ fun ShareListDialog(
                     }
                 }
             }
+        }
+
+        if (reduceMotion) {
+            renderTabBody(activeTab)
+        } else {
+            AnimatedContent(
+                targetState = activeTab,
+                transitionSpec = {
+                    fadeIn(tween(180, easing = FastOutSlowInEasing)) togetherWith
+                        fadeOut(tween(130, easing = FastOutSlowInEasing))
+                },
+                label = "share_tab_transition"
+            ) { tab ->
+                renderTabBody(tab)
+            }
+        }
+    }
+}
+
+@Composable
+fun ShareListDialog(
+    vendors: List<VendorEntity>,
+    shoppingItems: List<ShoppingItemEntity>,
+    dictionaryItems: List<DictionaryItemEntity> = emptyList(),
+    priceHistory: List<PriceHistoryEntity> = emptyList(),
+    appSettings: AppSettingsEntity = AppSettingsEntity(),
+    initialTab: ShareDialogTab = ShareDialogTab.EXPORT,
+    onDismiss: () -> Unit,
+    onMessageCopied: (String) -> Unit,
+    onImportCandidates: (List<ParsedWhatsAppCandidate>) -> Unit = {}
+) {
+    var currentTab by remember(initialTab) { mutableStateOf(initialTab) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = if (currentTab == ShareDialogTab.EXPORT) {
+                    "مشاركة قائمة النواقص نصياً"
+                } else {
+                    "استيراد قائمة من نص أو واتساب"
+                },
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            ShareListContent(
+                vendors = vendors,
+                shoppingItems = shoppingItems,
+                dictionaryItems = dictionaryItems,
+                priceHistory = priceHistory,
+                appSettings = appSettings,
+                initialTab = initialTab,
+                onDoneOrClose = onDismiss,
+                onMessageCopied = onMessageCopied,
+                onImportCandidates = onImportCandidates,
+                isEmbedded = false,
+                onTabChanged = { currentTab = it }
+            )
         },
         confirmButton = {},
         dismissButton = {
